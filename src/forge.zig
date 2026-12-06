@@ -41,6 +41,19 @@ pub const feather = @import("anatomy/feather.zig");
 
 pub const mesh = @import("mesh/indexed_mesh.zig");
 
+/// A creature as data: body plan and proportions, for a game to draw with the kit.
+pub const creature = @import("creature/blueprint.zig");
+pub const Blueprint = creature.Blueprint;
+
+/// Landscapes: noise, the shapes that make an island of it, a baked height field, and sorting
+/// ground into biomes. Nothing here draws; a game samples heights and colours them itself.
+pub const terrain = struct {
+    pub const noise = @import("terrain/noise.zig");
+    pub const shape = @import("terrain/shape.zig");
+    pub const Grid = @import("terrain/grid.zig").Grid;
+    pub const biome = @import("terrain/biome.zig");
+};
+
 /// Everything that fills rings, sized for one game: `max_rows` rings along a surface and
 /// `max_segments` points round each. A cel-shaded game that rebuilds its models every frame wants
 /// these small (NOVABOY uses 14 by 16); a game that bakes meshes once can ask for 64 by 32.
@@ -59,6 +72,7 @@ pub fn Kit(comptime max_rows: usize, comptime max_segments: usize) type {
 
 test {
     std.testing.refAllDecls(@This());
+    std.testing.refAllDecls(terrain);
     _ = Kit(14, 16).Tube;
     _ = Kit(14, 16).Body;
 }
