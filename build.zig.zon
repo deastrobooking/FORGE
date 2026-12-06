@@ -1,0 +1,7 @@
+.{
+    .name = .forge,
+    .fingerprint = 0xf304462c94306080,
+    .version = "0.1.0",
+    .minimum_zig_version = "0.16.0-dev.3142+5ccfeb926",
+    .paths = .{ "build.zig", "build.zig.zon", "src", "README.md" },
+}
