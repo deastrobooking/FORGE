@@ -9,6 +9,15 @@ What the kit does today, the work that would make it stand out, in what order, a
 - Rotation-minimising frames: a section follows a bend or a loop without twisting.
 - Sweeps and lofts with taper, swell, ribs, ridges and twist. Superellipsoids from boxes to pillows.
 
+**Panels, deformers and polynomials (slice 10)**
+- Bézier curves of any degree, Bézier patches, and `Sheet`, the open-surface contract beside `Rings`, baked by `mesh.fromSheet`.
+- Deformers (taper, bend, shear, a control lattice) run over rings or a sheet, with the normals turned to match.
+- `poly`: Horner, the Chebyshev basis, harmonic heights, and `Polynomial` with exact derivatives. Compact terrain shapes: mounds, ranges, plateaus, ridges and crater rims.
+
+**Solids as fields (`forge_field`)**
+- Algebraic solids with exact gradients; union, intersection and difference, sharp and smooth.
+- Normals, bracketed crossings and a Newton projection that says whether it landed. `bake` turns any field into a mesh by surface nets.
+
 **Anatomy and creatures**
 - Wings (arm, fingers, panels, flight feathers) and their membranes; jointed and muscled limbs; tails in several styles; horns and ram curls; feather blades.
 - `Blueprint`: a whole creature as data, with measured height, reach and length, before anything is drawn.
@@ -42,8 +51,13 @@ What the kit does today, the work that would make it stand out, in what order, a
 - Fixed: `src/perf/grid.zig` cast NaN, infinite and huge coordinates to integers, which is undefined behaviour and panics in safe builds. `insert` now refuses non-finite points, `query` returns nothing for a non-finite centre or radius, and cell indices clamp to the i32 range. Tests cover all three.
 - Withdrawn: an earlier note said `History.push` merges into the wrong command after an undo. Rechecked: it merges into the command before the undone one, and the redo tail is dropped first, so the state is correct.
 - Open, low: comments in `src/forge.zig` and `src/route/track.zig` name NOVABOY. Rule 3 is about code; reword the route comment to describe the shape, not the game.
-- Open, low: `docs/Feature_notes.md` is a mathematics tutorial, not a feature list. Leave it, or move it to a name that says so.
+- Settled: `docs/Feature_notes.md` is a mathematics tutorial, not a feature list. Its worked examples became slice 10, and it stays as that slice's reference.
 - Open: `query` on a huge radius loops over every cell in the range. Callers should bound radius; a test or a documented cap would make that explicit.
+
+**2026-12-07, review at merge**
+- Open: `forge` and `forge_perf` cannot be imported into the same build. `perf/grid.zig` and `perf/batch.zig` import `../math/vector.zig` by path, so the compiler finds that file in two modules and refuses. No game imports both yet. The fix is for `forge_perf` to import the `forge` module, as `forge_field` does; done when a test build imports all four modules together.
+- Open: a superellipsoid from `superquadric.rings`, baked with `mesh.fromRings`, comes out with its triangles facing inward (168 of 190 in a check on a 9 by 12 ball), so a renderer that culls back faces hides it. Tubes bake facing outward. The fix changes what both games get, so it needs both games' tests.
+- Open: on `Grid.query` with a huge radius (first pass, above): since the clamp it no longer panics but walks every cell in range, which does not finish. Walking the points instead, whenever the range holds more cells than the grid holds points, would bound it.
 
 ## 3. Plan
 

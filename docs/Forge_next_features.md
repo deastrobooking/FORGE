@@ -53,7 +53,7 @@ One `Seed` type, split into named streams, used by growth (slice 3), scatter, no
 - **Exit test:** two streams from one seed never share a value; the same seed reproduces a plant on both compilers.
 
 ### F4. Scatter and placement by volume
-A `forge.scatter` that places points inside a field (F5) or a sheet by a density function, with minimum spacing from `forge_perf.Grid`, and returns positions and a frame per point. It draws nothing.
+A `forge.scatter` that places points inside a field (`forge_field`) or a sheet by a density function, with minimum spacing from `forge_perf.Grid`, and returns positions and a frame per point. It draws nothing.
 - **Why:** this is Unreal PCG's core job, and both games place trees, props and creatures this way. It is the missing piece between terrain and levels.
 - **Exit test:** no two points closer than the spacing; the count matches the density integral within a stated tolerance; the same seed gives the same points.
 
@@ -107,4 +107,3 @@ Do not add a renderer, a window or an engine to the kit. Mach is still experimen
 
 1. Is F2 (recipes) in the kit or in the editor app? The plan puts node graphs in the editor; a serialisable recipe is data, and the proposal says it belongs in the kit. Confirm.
 2. Does F5 (decimation) need a licence check if it follows meshoptimizer's method? The method is published; the code is not used here. Confirm the kit writes its own.
-3. Should F6 wait for the field module to be committed (see [MODULES.md](MODULES.md))?
