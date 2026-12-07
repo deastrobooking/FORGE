@@ -9,13 +9,15 @@ Written for: engineers in the games and the Fable prototype session who need to 
 | Module | Import | What it is | Status |
 |---|---|---|---|
 | kit (primitives) | `@import("forge")` | Curves, sweeps, lofts, superquadrics, anatomy, meshes, blueprints, terrain, routes | Committed |
-| asset (editor) | `@import("forge_asset")` | `Model` and the HWMS file format; names the kit's `Mesh` too | Committed (slice 8, kit side); Heavy Water still builds its own copy |
-| edit (editor) | `@import("forge_edit")` | `Editor`: mesh editing as undoable operations on a model | Committed (slice 9, kit side); Heavy Water still builds its own copy |
+| asset (editor) | `@import("forge_asset")` | `Model` and the HWMS file format; `assemble`, a model from placed parts; names the kit's `Mesh` too | Committed (slices 8 and 11); Heavy Water keeps its own copy of the format |
+| edit (editor) | `@import("forge_edit")` | `Editor`: mesh editing as undoable operations on a model. `Workbench`: tools, brush options and press, drag, release on pointer rays | Committed (slices 9 and 11); Heavy Water keeps its own copy of the editor |
+| recipe (editor) | `@import("forge_recipe")` | A model from a text recipe: parts, then editor operations as steps, with overridable named numbers | Committed (slice 11) |
+| the `forge` command | none: `src/editor/tool/main.zig` | `make`, `info`, `steps` from a terminal | Committed (slice 11) |
 | studio (editor) | `@import("forge_studio")` | Undo, knobs, brushes, mirror wording, orbit camera | Committed |
 | perf (primitives) | `@import("forge_perf")` | Benchmark harness, pools, spatial grid, SIMD batch loops | Committed |
 | field (primitives) | `@import("forge_field")` | Solids as fields: algebraic shapes, boolean and smooth combinations, skin finding, surface-nets bake | Committed (slice 10); no game bakes with it yet |
 
-The source is in two tiers: `src/primitives` (what an engine builds on) and `src/editor` (what an editor needs on top: `forge_studio`, `forge_asset` and `forge_edit`). Editor modules may import primitives, never the reverse, and every module reaches another by name. `field` and `perf` both import the kit.
+The source is in two tiers: `src/primitives` (what an engine builds on) and `src/editor` (what an editor needs on top: `forge_studio`, `forge_asset`, `forge_edit`, `forge_recipe` and the `forge` command). Editor modules may import primitives, never the reverse, and every module reaches another by name. `field` and `perf` both import the kit.
 
 Inside the kit, the new pieces are `forge.poly` (polynomials), `forge.Bezier` and `forge.BezierPatch` (Bézier curves and patches), `forge.sheet` and `forge.deform` (open surfaces and deformers).
 
@@ -68,6 +70,15 @@ Only `bake` takes an allocator. Do not call it per frame.
 - `horner` over a whole row of x values, for a profile or height curve.
 - `superellipsoid` at many points, for sampling a solid at every grid corner, the hot loop of baking.
 - Each has a plain-loop answer it must match; the perf tests compare them.
+
+## The native tool (`src/editor/asset/assembly.zig`, `src/editor/edit/workbench.zig`, `src/editor/recipe/`, `src/editor/tool/`)
+
+- `assemble(allocator, parts)`: each `Part` borrows a mesh and carries a `Basis`, a `Material`, a tint and a pen. Parts with the same material share a submesh. A basis may stretch or mirror: normals are carried by the cofactors of the basis, and a mirrored part has its triangles turned. Refuses an empty list, a flat basis, a bad index and a seventeenth material.
+- `Workbench`: `init(allocator, &model)`, then `press(ray, extend)`, `drag(ray)`, `release()`, `run(command)`, `tearOff`. Rays are in the model's space. Lengths in `Options` are fractions of `span()`, the model's largest extent. A drag is one undo step; selection is never one. `run` closes any drag first, because the editor's face operations are steps of their own.
+- **Why data and not text:** the workbench returns a `Report` (`selected`, `sampled`, `stepped`, `faces`, `nothing_selected`, `no_bone`) and leaves the words to whoever draws the panel, so the kit names no language and no game.
+- `forge_recipe.run(allocator, text, settings, ?*Diagnostic)`: parts first, then edits; the model is assembled when the first edit step arrives, and a part after that is an error. A step with nothing selected works on everything (as the editor's fills do), except `extrude` and `delete`, which need faces. `steps` is the list a tool prints.
+- **Limits:** 32 named numbers, 96 cells an axis for a baked field, and the format's own (16 materials, about a million vertices).
+- The `forge` command exits 1 with `file:line: reason` on a bad recipe and 2 on bad usage.
 
 ## Open questions for the owner
 

@@ -20,9 +20,19 @@ pub const Ramp = mesh.Ramp;
 pub const Gradient = mesh.Gradient;
 pub const WeightOp = mesh.WeightOp;
 
+/// The tool layer: tools, brush options, and press, drag and release on pointer rays.
+pub const workbench = @import("workbench.zig");
+pub const Workbench = workbench.Workbench;
+pub const Tool = workbench.Tool;
+pub const Command = workbench.Command;
+pub const Report = workbench.Report;
+pub const Ray = workbench.Ray;
+pub const Placement = workbench.Placement;
+
 test {
     std.testing.refAllDecls(@This());
     _ = @import("mesh_edit.zig");
+    _ = @import("workbench.zig");
 }
 
 test "edit: a baked solid is picked, pulled and painted, and one undo each puts it back" {

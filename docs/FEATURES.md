@@ -35,6 +35,12 @@ What the kit does today, the work that would make it stand out, in what order, a
 - One mesh type for the whole kit (`forge.Mesh`): what rings, sheets and fields bake into is what the format saves and the editor edits.
 - `Model` and the HWMS file format: materials, submeshes, bounds, skin and cel pens, with every count, range and float checked on load.
 - `Editor`: picking, selection, soft transforms, sculpt and paint brushes, bone weights, a lattice, extrude, split, collapse and tearing off, each an undoable stroke. No window and no input; a game or the editor app supplies both.
+- `Workbench`: the tool layer. Thirteen tools, brush options as fractions of the model's size, `press`, `drag` and `release` on a pointer ray, `run` for commands, and the gizmo, brush ring and a `Report` returned as data.
+- `assemble`: a model from parts, each a mesh placed with a `Basis`, with a material, a tint and a cel pen; one submesh a material.
+
+**Recipes and the `forge` command (`forge_recipe`, `src/editor/tool`)**
+- A model as a text recipe: parts (stock solids, baked fields), then the editor's operations as steps, with named numbers a caller overrides. A wrong line fails with its number and the reason.
+- `forge make`, `forge info`, `forge steps` from a terminal. The same recipe gives the same bytes on both compilers.
 
 **Editor services (`forge_studio`)**
 - Bounded undo and redo with coalesced gestures, a readout for "UNDO 3" labels, and the Z / Shift+Z rule.
@@ -64,6 +70,12 @@ What the kit does today, the work that would make it stand out, in what order, a
 - Fixed with the move into tiers: `forge` and `forge_perf` could not be imported into the same build, because `perf/grid.zig` and `perf/batch.zig` imported `../math/vector.zig` by path and the compiler found that file in two modules. `forge_perf` now imports the `forge` module by name, as `forge_field` does, and `src/together.zig` is a test build that imports all four modules together.
 - Open: a superellipsoid from `superquadric.rings`, baked with `mesh.fromRings`, comes out with its triangles facing inward (168 of 190 in a check on a 9 by 12 ball), so a renderer that culls back faces hides it. Tubes bake facing outward. The fix changes what both games get, so it needs both games' tests.
 - Open: on `Grid.query` with a huge radius (first pass, above): since the clamp it no longer panics but walks every cell in range, which does not finish. Walking the points instead, whenever the range holds more cells than the grid holds points, would bound it.
+
+**2026-12-07, building the native tool**
+- Fixed: the stock `orb` and `drum` were wound inside out (every triangle; the other seven solids were right). A renderer that draws both sides never shows it, but the mesh editor rebuilds normals from the winding, so the first sculpt stroke turned the normals inward and `inflate` pushed the surface in. Both are wound outward now and a test checks all nine. Heavy Water's copies still have it.
+- Open: the editor rebuilds a vertex's normal from its own triangles only, not from its welded copies', so that a hard edge (a cube's corner) stays hard. On a smooth seam (the orb's back line, where the UVs wrap) the two copies get different normals after a sculpt stroke and the seam shows as a crease. A weld that averages copies whose normals began alike would fix it.
+- Open: editing leaves a model's stored bounds alone, so brush sizes hold steady through a session. Whoever saves must call `model.computeBounds()` first; `forge_recipe.run` does. A save path in the workbench should do it too when one is written.
+- Checked: `forge_recipe.run` was run with an allocation failing at every point in turn (assembling, selecting, moving, a ramp); nothing leaked and nothing was freed twice.
 
 ## 3. Plan
 

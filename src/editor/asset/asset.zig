@@ -10,10 +10,16 @@ const std = @import("std");
 
 pub const Model = @import("Model.zig");
 pub const Mesh = @import("forge").mesh.Mesh;
+/// Making a model out of placed, coloured parts.
+pub const assembly = @import("assembly.zig");
+pub const Part = assembly.Part;
+pub const assemble = assembly.assemble;
+pub const placed = assembly.placed;
 
 test {
     std.testing.refAllDecls(@This());
     _ = @import("Model.zig");
+    _ = @import("assembly.zig");
 }
 
 test "asset: a forged shape is baked, saved as a model and loaded back the same" {

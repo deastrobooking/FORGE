@@ -10,6 +10,7 @@ const perf = @import("forge_perf");
 const studio = @import("forge_studio");
 const asset = @import("forge_asset");
 const edit = @import("forge_edit");
+const recipe = @import("forge_recipe");
 
 test "together: a solid is baked, found by the grid, saved, loaded and edited, in one build" {
     const allocator = std.testing.allocator;
@@ -44,6 +45,15 @@ test "together: a solid is baked, found by the grid, saved, loaded and edited, i
     defer editor.deinit();
     const hit = editor.pick(.{ 0, 5, 0 }, .{ 0, -1, 0 }, false) orelse return error.TestUnexpectedResult;
     try std.testing.expectApproxEqAbs(@as(f32, 0.5), hit.point[1], 0.02);
+
+    // A recipe makes a model with the same modules, and the workbench edits it from a pointer ray.
+    var made = try recipe.run(allocator, "solid orb\nat 0 1 0\nsolid cube\n", &.{}, null);
+    defer made.deinit(allocator);
+    var bench = try edit.Workbench.init(allocator, &made);
+    defer bench.deinit();
+    const pressed = try bench.press(.{ .origin = .{ 0.02, 0.03, 5 }, .direction = .{ 0, 0, -1 } }, false);
+    try std.testing.expect(pressed.selected > 0);
+    try bench.release();
 
     // And the editor services sit beside them.
     _ = studio.Knob;

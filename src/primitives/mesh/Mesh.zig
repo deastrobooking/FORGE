@@ -280,7 +280,8 @@ pub fn orb(allocator: std.mem.Allocator) !Mesh {
     for (0..rows) |r| for (0..cols) |c| {
         const a: u32 = @intCast(r * (cols + 1) + c);
         const b: u32 = a + cols + 1;
-        for ([_]u32{ a, b, a + 1, a + 1, b, b + 1 }) |i| {
+        // Wound to face outward, like every solid here.
+        for ([_]u32{ a, a + 1, b, a + 1, b + 1, b }) |i| {
             indices[k] = i;
             k += 1;
         }
@@ -311,9 +312,10 @@ pub fn drum(allocator: std.mem.Allocator) !Mesh {
         const at: u32 = @intCast(i);
         const next: u32 = @intCast((i + 1) % sides);
         const s: u32 = sides;
-        const quad = [_]u32{ at, next, s + at, next, s + next, s + at };
-        const bottom = [_]u32{ s * 4, s * 2 + next, s * 2 + at };
-        const top = [_]u32{ s * 4 + 1, s * 3 + at, s * 3 + next };
+        // Wound to face outward, like every solid here.
+        const quad = [_]u32{ at, s + at, next, next, s + at, s + next };
+        const bottom = [_]u32{ s * 4, s * 2 + at, s * 2 + next };
+        const top = [_]u32{ s * 4 + 1, s * 3 + next, s * 3 + at };
         for (quad, 0..) |v, j| indices[i * 12 + j] = v;
         for (bottom, 0..) |v, j| indices[i * 12 + 6 + j] = v;
         for (top, 0..) |v, j| indices[i * 12 + 9 + j] = v;
@@ -377,4 +379,25 @@ pub fn vegetation(allocator: std.mem.Allocator) !Mesh {
     }
     for (indices, 0..) |*v, i| v.* = @intCast(i);
     return .{ .vertices = vertices, .indices = indices };
+}
+
+test "every stock solid is wound to face outward, so normals rebuilt from its triangles stay put" {
+    const allocator = std.testing.allocator;
+    inline for (.{ "cube", "block", "quarterPipe", "wheel", "tube", "orb", "drum", "spike", "vegetation" }) |name| {
+        const mesh = try @field(Mesh, name)(allocator);
+        defer mesh.deinit(allocator);
+        var t: usize = 0;
+        while (t < mesh.indices.len) : (t += 3) {
+            const a: @Vector(3, f32) = mesh.vertices[mesh.indices[t]].position;
+            const e1 = @as(@Vector(3, f32), mesh.vertices[mesh.indices[t + 1]].position) - a;
+            const e2 = @as(@Vector(3, f32), mesh.vertices[mesh.indices[t + 2]].position) - a;
+            const face = @Vector(3, f32){ e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0] };
+            // A sliver at a pole has no area and no side.
+            if (@reduce(.Add, face * face) < 1e-14) continue;
+            var stored: @Vector(3, f32) = @splat(0);
+            for (mesh.indices[t..][0..3]) |index| stored += mesh.vertices[index].normal;
+            errdefer std.debug.print("{s}, triangle {d}\n", .{ name, t / 3 });
+            try std.testing.expect(@reduce(.Add, face * stored) > 0);
+        }
+    }
 }

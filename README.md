@@ -11,11 +11,12 @@ A procedural modelling kit in plain Zig, and the home of the design tools shared
 - **Levels that connect.** Track pieces snap at open ports, and a reachability check proves a level can be finished.
 - **Editors that behave alike.** Undo and redo, knobs, brushes and an orbit camera that every design tool can share, in a tier of their own that a game can leave out.
 - **A mesh editor with no window.** Pick, select, sculpt, paint, weight, extrude, split and tear off, each one undoable step on a model, with a file format that checks what it loads. A game or an editor app supplies the screen and the input.
+- **Assets from a terminal.** A model is assembled from parts, or written down as a recipe of steps, and the `forge` command turns the recipe into a model file an engine loads. No window, no engine.
 - **Fast and bounded.** No allocator on any drawing path, capacities fixed at compile time, `std` only, and a benchmark harness that times the same way in every game.
 
 The full list, the order of the work that comes next, and what each step must prove before it counts as done are in [docs/FEATURES.md](docs/FEATURES.md).
 
-**Status:** the kit's tests pass on Zig 0.16.0-dev and 0.17.0. Heavy Water 3 imports it; NOVABOY's cutover to the shared copy is still to come ([docs/PLAN.md](docs/PLAN.md), slice 0). The mesh, the model format and the mesh editor came from Heavy Water 3, which still builds its own copies until its cutover (same document).
+**Status:** the kit's tests pass on Zig 0.16.0-dev and 0.17.0. Heavy Water 3 imports it; NOVABOY's cutover to the shared copy is still to come ([docs/PLAN.md](docs/PLAN.md), slice 0). The mesh, the model format and the mesh editor came from Heavy Water 3, which keeps its own copies as a mirror (same document); the kit's are the ones that now move forward, with a tool layer, recipes and a command of their own.
 
 Two games take it as a package:
 
@@ -48,8 +49,38 @@ The source is in two tiers, by who builds on it. Editor modules may import primi
 | Folder | What it gives you |
 |---|---|
 | `studio` | The `forge_studio` module: bounded undo and redo (`History`, `Snapshot`, the `Readout` a panel shows, the Z key rule), `Knob` (one slider driving several parameters), `brush` (a smooth pull on a control cage), `symmetry` (what the mirror toggle says) and `OrbitView` (the orbit camera of a 3D editor, one rate per input device). |
-| `asset` | The `forge_asset` module, which imports `forge`: `Model`, a mesh with its materials, submeshes, bounds, skin and cel pens, and the HWMS file format (`Model.decode` checks a file end to end before returning it; `model.encode` writes one). |
-| `edit` | The `forge_edit` module, which imports `forge` and `forge_asset`: `Editor`, mesh editing in place on a `Model`. Picking by ray, vertex, face and island selection, soft move, rotate and scale, sculpt and paint brushes with blend modes and mirroring, gradients, bone weights, cel pens, a lattice, extrude, split, collapse, delete, and tearing a selection off as its own model. Every change is an undoable stroke, and the touched vertices are queued for a partial upload. |
+| `asset` | The `forge_asset` module, which imports `forge`: `Model`, a mesh with its materials, submeshes, bounds, skin and cel pens, and the HWMS file format (`Model.decode` checks a file end to end before returning it; `model.encode` writes one). `assemble` makes a model from parts: any mesh, placed with a `Basis`, with a material, a tint and a cel pen. |
+| `edit` | The `forge_edit` module, which imports `forge` and `forge_asset`: `Editor`, mesh editing in place on a `Model`. Picking by ray, vertex, face and island selection, soft move, rotate and scale, sculpt and paint brushes with blend modes and mirroring, gradients, bone weights, cel pens, a lattice, extrude, split, collapse, delete, and tearing a selection off as its own model. Every change is an undoable stroke, and the touched vertices are queued for a partial upload. `Workbench` is the tool layer over it: thirteen tools, the brush options, and `press`, `drag` and `release` on a pointer ray, with `run` for buttons and keys and the gizmo, the brush ring and a `Report` coming back as data. |
+| `recipe` | The `forge_recipe` module, which imports `forge`, `forge_field`, `forge_asset` and `forge_edit`: `run` turns a recipe, plain text with one step a line, into a `Model`. Parts first (stock solids, baked fields), then the editor's operations as steps; `set` names a number and a caller's settings override it. A wrong line fails with its number and the reason. |
+| `tool` | Not a module: the `forge` command. `forge make <recipe> <model.hwmesh> [name=value ...]`, `forge info <model.hwmesh>`, `forge steps`. |
+
+## Making a model from a terminal
+
+```
+python3 tools/zig.py build                      # installs zig-out/bin/forge
+zig-out/bin/forge make src/editor/recipe/examples/lamp.recipe lamp.hwmesh
+zig-out/bin/forge make src/editor/recipe/examples/lamp.recipe tall.hwmesh height=5
+zig-out/bin/forge info tall.hwmesh
+zig-out/bin/forge steps                         # every step a recipe may use
+```
+
+A recipe is text, one step a line: place parts, then edit them.
+
+```
+set height 3
+material steel 0.55 0.58 0.65
+size 0.2 $height 0.2
+solid drum
+material glass 1 0.9 0.6 0.5
+at 0 $height 0
+size 0.6
+solid orb
+select sphere 0 $height 0 0.4
+color 1 0.8 0.3
+paint
+```
+
+The same recipe gives the same bytes on every compiler the kit builds with. In code it is `forge_recipe.run(allocator, text, settings, &diagnostic)`; by hand, on a pointer, it is `forge_edit.Workbench`.
 
 Anything with `evaluate(t)` and `tangent(t)` is a curve, so a game can sweep along its own.
 

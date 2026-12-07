@@ -1,12 +1,14 @@
 # Editor features
 
-What an editor needs on top of the primitives: the services and operations every design tool should share, so each game's editors and the editor app keep the same rules. They still draw nothing and read no device. A game or the app supplies the window, the panels and the input, and decides what an edit means.
+What an editor needs on top of the primitives: the services and operations every design tool should share, so each game's editors and the editor app keep the same rules. The modules draw nothing and read no device. A game or the app supplies the window, the panels and the input, and decides what an edit means. The `forge` command in `tool/` is the one thing here that reads arguments and files; it is an executable, and no module imports it.
 
 | Module | Root | Holds |
 |---|---|---|
 | `forge_studio` | `studio/studio.zig` | Undo and redo, knobs, the cage brush, the mirror's wording, the orbit view |
-| `forge_asset` | `asset/asset.zig` | `Model` and the HWMS file format the editor saves and the engines load. Skeletons, clips and materials as data are still to come |
-| `forge_edit` | `edit/edit.zig` | `Editor`: mesh editing as undoable operations on a model. Select, sculpt, paint, weight, extrude, split, collapse, tear off. Optimising waits for rigs |
+| `forge_asset` | `asset/asset.zig` | `Model` and the HWMS file format the editor saves and the engines load; `assemble`, a model from placed, coloured parts. Skeletons, clips and materials as data are still to come |
+| `forge_edit` | `edit/edit.zig` | `Editor`: mesh editing as undoable operations on a model. Select, sculpt, paint, weight, extrude, split, collapse, tear off. `Workbench`: the tool layer over it, driven by pointer rays and commands. Optimising waits for rigs |
+| `forge_recipe` | `recipe/recipe.zig` | A model written as steps of text and run with no window: parts, then the editor's operations. `examples/` holds recipes the tests run |
+| the `forge` command | `tool/main.zig` | `forge make`, `forge info`, `forge steps`. Built by `zig build`, run by `zig build tool -- ...` |
 
 Rules for this tier, on top of the kit's own ([../../docs/PLAN.md](../../docs/PLAN.md)):
 

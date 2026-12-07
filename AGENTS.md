@@ -17,7 +17,7 @@ Then, if a public name or behaviour changed, run each game's tests that touch th
 ## Rules in short
 
 - `std` only. No Mach, no game module, no `enum_compat`.
-- Nothing here draws, reads input or names a game's subject.
+- Nothing here draws, reads input or names a game's subject. The `forge` command (`src/editor/tool`) alone reads arguments and files, and no module imports it.
 - No allocator while a surface is made; capacities are compile-time (`Kit`).
 - Every file has a `//!` header and its own tests.
 - Primitives (what an engine builds on) live in `src/primitives`; editor features live in `src/editor`. Editor modules may import primitives, never the reverse.
