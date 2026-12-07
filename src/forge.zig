@@ -14,7 +14,15 @@ pub const V2 = vec.V2;
 pub const V3 = vec.V3;
 pub const Basis = vec.Basis;
 
-pub const Bezier3 = @import("curves/bezier.zig").Bezier3;
+/// Whole powers, Horner, the Chebyshev basis and `Polynomial`, any polynomial in x, y and z with
+/// its exact derivatives.
+pub const poly = @import("math/polynomial.zig");
+pub const Polynomial = poly.Polynomial;
+pub const Term = poly.Term;
+
+pub const bezier = @import("curves/bezier.zig");
+pub const Bezier3 = bezier.Bezier3;
+pub const Bezier = bezier.Bezier;
 pub const Path = @import("curves/catmull_rom.zig").Path;
 pub const Spiral = @import("curves/spiral.zig").Spiral;
 pub const Span = @import("curves/span.zig").Span;
@@ -32,6 +40,11 @@ pub const membrane = @import("surfaces/membrane.zig");
 pub const Membrane = membrane.Membrane;
 pub const Patch = membrane.Patch;
 pub const rings = @import("surfaces/rings.zig");
+/// Open surfaces: a sheet of points with normals, filled from anything with `at(u, v)`.
+pub const sheet = @import("surfaces/sheet.zig");
+pub const BezierPatch = @import("surfaces/bezier_patch.zig").BezierPatch;
+/// Taper, bend, shear and the control lattice, and `deform.apply` to run one over a surface.
+pub const deform = @import("surfaces/deform.zig");
 
 pub const wing = @import("anatomy/wing.zig");
 pub const limb = @import("anatomy/limb.zig");
@@ -79,6 +92,13 @@ pub fn Kit(comptime max_rows: usize, comptime max_segments: usize) type {
         pub const Rings = rings.Rings(max_rows, max_segments);
         pub const Tube = sweep.Tube(max_rows, max_segments);
         pub const Body = loft.Body(max_rows, max_segments);
+        pub const Sheet = sheet.Sheet(max_rows, max_segments);
+
+        /// An open surface as a sheet: `source` is anything with `at(u, v)`, a `BezierPatch` or
+        /// a game's own. See `sheet.sample`.
+        pub fn surface(source: anytype, rows: usize, cols: usize) Sheet {
+            return sheet.sample(Sheet, source, rows, cols);
+        }
 
         /// A superellipsoid as rings: see `superquadric.rings`.
         pub fn superellipsoid(basis: Basis, radii: V3, e1: f32, e2: f32, rows: usize, segments: usize) Rings {
@@ -94,6 +114,28 @@ test {
     _ = route.Network(8);
     _ = Kit(14, 16).Tube;
     _ = Kit(14, 16).Body;
+    _ = Bezier(6);
+    _ = BezierPatch(4, 4);
+    _ = deform.Lattice(3, 3, 3);
+}
+
+test "forge: a plate is a patch, bent, laid on a sheet and baked" {
+    const Small = Kit(14, 16);
+    var plate: BezierPatch(4, 4) = .{ .points = undefined };
+    for (0..4) |i| for (0..4) |j| {
+        const inner = (i == 1 or i == 2) and (j == 1 or j == 2);
+        plate.points[i][j] = .{ vec.float(i) / 3.0 - 0.5, if (inner) 0.3 else 0, vec.float(j) / 3.0 };
+    };
+    var skin = Small.surface(plate, 9, 9);
+    try std.testing.expect(skin.position[4][4][1] > 0.15);
+    // Rake its far end forward, as a shoulder guard flares.
+    const flare: deform.Shear = .{ .slide = &.{ 0, 0, 0.4 } };
+    deform.apply(flare, &skin);
+    try std.testing.expectApproxEqAbs(@as(f32, 0.5 + 0.4), skin.position[8][8][0], 0.0001);
+    const baked = try mesh.fromSheet(std.testing.allocator, skin);
+    defer baked.deinit(std.testing.allocator);
+    try std.testing.expectEqual(@as(usize, 81), baked.vertices.len);
+    try std.testing.expectEqual(@as(usize, 8 * 8 * 6), baked.indices.len);
 }
 
 test "forge: a whole creature is a few calls, whatever the ring capacity" {

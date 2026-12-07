@@ -70,6 +70,103 @@ pub fn integrate(ys: []f32, xs: []f32, zs: []f32, vxs: []const f32, vys: []f32, 
     }
 }
 
+/// A polynomial at many x's: `coefficients` lowest power first, by Horner's nested
+/// multiplication. For a profile or a height curve worked out along a whole row at once.
+pub fn horner(coefficients: []const f32, xs: []const f32, out: []f32) void {
+    std.debug.assert(out.len == xs.len);
+    var i: usize = 0;
+    while (i + lanes <= xs.len) : (i += lanes) {
+        const x = load(xs, i);
+        var result: F = @splat(0);
+        var c = coefficients.len;
+        while (c > 0) {
+            c -= 1;
+            result = result * x + @as(F, @splat(coefficients[c]));
+        }
+        out[i..][0..lanes].* = result;
+    }
+    while (i < xs.len) : (i += 1) {
+        var result: f32 = 0;
+        var c = coefficients.len;
+        while (c > 0) {
+            c -= 1;
+            result = result * xs[i] + coefficients[c];
+        }
+        out[i] = result;
+    }
+}
+
+/// `x` to a whole power on every lane, by repeated squaring.
+fn powi(x: anytype, exponent: u32) @TypeOf(x) {
+    var result: @TypeOf(x) = if (@typeInfo(@TypeOf(x)) == .vector) @splat(1) else 1;
+    var base = x;
+    var power = exponent;
+    while (power != 0) {
+        if (power & 1 != 0) result *= base;
+        power >>= 1;
+        if (power != 0) base *= base;
+    }
+    return result;
+}
+
+/// The superellipsoid field at many points: `(x/a)^n + (y/b)^n + (z/c)^n - 1`, negative inside.
+/// Sampling a solid at every corner of a grid is the hot loop of baking it.
+pub fn superellipsoid(xs: []const f32, ys: []const f32, zs: []const f32, radii: [3]f32, exponent: u32, out: []f32) void {
+    const n = xs.len;
+    std.debug.assert(ys.len == n and zs.len == n and out.len == n);
+    const a: F = @splat(radii[0]);
+    const b: F = @splat(radii[1]);
+    const c: F = @splat(radii[2]);
+    const one: F = @splat(1);
+    var i: usize = 0;
+    while (i + lanes <= n) : (i += lanes) {
+        out[i..][0..lanes].* = powi(load(xs, i) / a, exponent) + powi(load(ys, i) / b, exponent) + powi(load(zs, i) / c, exponent) - one;
+    }
+    while (i < n) : (i += 1) {
+        out[i] = powi(xs[i] / radii[0], exponent) + powi(ys[i] / radii[1], exponent) + powi(zs[i] / radii[2], exponent) - 1;
+    }
+}
+
+test "batch: a polynomial and a superellipsoid give what the one-at-a-time loops give" {
+    const t = std.testing;
+    const n = 29; // not a multiple of the lane count, so the tail runs too
+    var xs: [n]f32 = undefined;
+    var ys: [n]f32 = undefined;
+    var zs: [n]f32 = undefined;
+    for (&xs, &ys, &zs, 0..) |*x, *y, *z, i| {
+        const f: f32 = @floatFromInt(i);
+        x.* = @sin(f * 1.3) * 1.2;
+        y.* = @cos(f * 0.7) * 1.2;
+        z.* = @sin(f * 2.9) * 1.2;
+    }
+    const coefficients = [_]f32{ 1, 0.2, -0.3, 0.1, 0.05 };
+    var got: [n]f32 = undefined;
+    var want: [n]f32 = undefined;
+    horner(&coefficients, &xs, &got);
+    for (&want, xs) |*w, x| w.* = (((0.05 * x + 0.1) * x + -0.3) * x + 0.2) * x + 1;
+    for (want, got) |w, g| try t.expectApproxEqAbs(w, g, 1e-6);
+    // The lanes and the tail agree exactly: the same points in a different order give the same answers.
+    var shifted: [n]f32 = undefined;
+    var shifted_got: [n]f32 = undefined;
+    for (&shifted, 0..) |*x, i| x.* = xs[(i + 5) % n];
+    horner(&coefficients, &shifted, &shifted_got);
+    for (0..n) |i| try t.expectEqual(got[(i + 5) % n], shifted_got[i]);
+    horner(&.{}, &xs, &got);
+    try t.expectEqual(@as(f32, 0), got[n - 1]);
+
+    for ([_]u32{ 2, 4, 8, 16 }) |exponent| {
+        superellipsoid(&xs, &ys, &zs, .{ 1.8, 0.8, 2.4 }, exponent, &got);
+        for (0..n) |i| {
+            const plain = powi(xs[i] / 1.8, exponent) + powi(ys[i] / 0.8, exponent) + powi(zs[i] / 2.4, exponent) - 1;
+            try t.expectEqual(plain, got[i]);
+        }
+    }
+    // A point on the skin is zero, and the middle is as far inside as it gets.
+    superellipsoid(&.{ 1.8, 0 }, &.{ 0, 0 }, &.{ 0, 0 }, .{ 1.8, 0.8, 2.4 }, 8, got[0..2]);
+    try t.expectApproxEqAbs(@as(f32, 0), got[0], 1e-6);
+    try t.expectEqual(@as(f32, -1), got[1]);
+}
+
 test "batch: nearest and integrate give what the one-at-a-time loops give" {
     const t = std.testing;
     const n = 37; // not a multiple of the lane count, so the tail runs too
