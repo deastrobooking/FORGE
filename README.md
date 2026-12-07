@@ -9,7 +9,7 @@ A procedural modelling kit in plain Zig, and the home of the design tools shared
 - **Land from noise and shape.** Islands, terraces, volcanoes, rivers and biomes from one seed, baked into a height field a game can sample.
 - **Panels and solids.** Bézier patches for plates and visors, deformers that taper, bend and reshape what is already made, and solids as fields that are cut, blended and baked into a mesh.
 - **Levels that connect.** Track pieces snap at open ports, and a reachability check proves a level can be finished.
-- **Editors that behave alike.** Undo and redo, knobs, brushes and an orbit camera that every design tool can share.
+- **Editors that behave alike.** Undo and redo, knobs, brushes and an orbit camera that every design tool can share, in a tier of their own that a game can leave out.
 - **Fast and bounded.** No allocator on any drawing path, capacities fixed at compile time, `std` only, and a benchmark harness that times the same way in every game.
 
 The full list, the order of the work that comes next, and what each step must prove before it counts as done are in [docs/FEATURES.md](docs/FEATURES.md).
@@ -25,19 +25,30 @@ Forge was split out of NOVABOY on 2026-12-06 with its history; it lives at https
 
 ## What is in it
 
+The source is in two tiers, by who builds on it. Editor modules may import primitives and primitives never import editor modules, so a game that wants no editor compiles none of it. Every module is imported by name; none reaches into another's folder.
+
+**Primitives (`src/primitives`)**: what a game engine builds on. `forge.zig` here is the root of the `forge` module, which spans the first eight folders.
+
 | Folder | What it gives you |
 |---|---|
-| `src/math` | `V2`, `V3` (Zig SIMD vectors, so a game's own points pass straight in) and `Basis`, three axes and an origin. `poly`: whole powers, Horner, the Chebyshev basis, and `Polynomial`, any polynomial in x, y and z with exact derivatives. |
-| `src/curves` | `Bezier3`, `Bezier(count)` (any degree), `Path` (Catmull-Rom through points), `Spiral`, `span` (a stretch of a longer curve), and the rotation-minimising frame that carries a section along any of them without flipping. |
-| `src/surfaces` | `Sweep` and `Tube` (one section along a curve: taper, swell, ribs, ridges, twist), `LoftProfile` and `Body` (a torso through several sections), superellipsoids, and wing membranes. Open surfaces: `BezierPatch`, the `Sheet` a patch or a game's own `at(u, v)` fills, and `deform` (taper, bend, shear and a control lattice, run over rings or a sheet with the normals turned to match). |
-| `src/anatomy` | Wings (arm, fingers, panels, flight feathers), jointed limbs, tails by style, horns and ram curls, feather blades. These return curves, joints and outlines; they draw nothing. |
-| `src/mesh` | `fromRings`: any forged surface as vertex and index buffers with normals and UVs. `fromSheet` does the same for an open panel. |
-| `src/creature` | `Blueprint`: a whole creature as numbers and choices (body plan, head, horns, back, tail, wings, weapon, markings) with its measured height, reach and length. It draws nothing; a game writes one builder that reads it. |
-| `src/terrain` | `noise` (hash, value, fbm, ridged, warp), `shape` (island envelope, terraces, volcano cone, river and canyon trenches, flat sites, and compact hills, ranges, plateaus, ridges and crater rims), `Grid` (a baked height field with sampling and slope) and `biome` (pick a niche from a climate). |
-| `src/route` | `route.Track` (roads, grind rails, slides, loops and corkscrews, spiral ramps, with the frame and banking a rider needs), `route.Port` and `fit` (where pieces click together, and why they do not), `route.launch` (jump reach, crossing a gap, aiming a spring or cannon) and `route.Network` (can a rider get everywhere from the start, and where the dead ends are). |
-| `src/field` | A fourth module, `forge_field`, which imports `forge`: solids as fields that are negative inside. Algebraic shapes (`Superellipsoid`, `Torus`, `Goursat`, `Heart`, `Barth`), `csg` (union, intersection and difference, sharp and smooth), `solve` (normals, crossings, landing a point on a skin) and `bake`, which turns any field into a mesh. Only `bake` takes an allocator. |
-| `src/perf` | A third module, `forge_perf`: `bench` (the timing harness both games use: warm-up, repeats, best, median, worst and a budget, on the clock from the caller's `std.Io`), `Pool` (fixed slots with handles that go stale), `Grid` (a spatial hash for "what is near") and `batch` (eight-lane SIMD loops that give the plain loop's answers). |
-| `src/studio` | A second module, `forge_studio`, for editors: bounded undo and redo (`History`, `Snapshot`, the `Readout` a panel shows, the Z key rule), `Knob` (one slider driving several parameters), `brush` (a smooth pull on a control cage), `symmetry` (what the mirror toggle says) and `OrbitView` (the orbit camera of a 3D editor, one rate per input device). |
+| `math` | `V2`, `V3` (Zig SIMD vectors, so a game's own points pass straight in) and `Basis`, three axes and an origin. `poly`: whole powers, Horner, the Chebyshev basis, and `Polynomial`, any polynomial in x, y and z with exact derivatives. |
+| `curves` | `Bezier3`, `Bezier(count)` (any degree), `Path` (Catmull-Rom through points), `Spiral`, `span` (a stretch of a longer curve), and the rotation-minimising frame that carries a section along any of them without flipping. |
+| `surfaces` | `Sweep` and `Tube` (one section along a curve: taper, swell, ribs, ridges, twist), `LoftProfile` and `Body` (a torso through several sections), superellipsoids, and wing membranes. Open surfaces: `BezierPatch`, the `Sheet` a patch or a game's own `at(u, v)` fills, and `deform` (taper, bend, shear and a control lattice, run over rings or a sheet with the normals turned to match). |
+| `anatomy` | Wings (arm, fingers, panels, flight feathers), jointed limbs, tails by style, horns and ram curls, feather blades. These return curves, joints and outlines; they draw nothing. |
+| `mesh` | `fromRings`: any forged surface as vertex and index buffers with normals and UVs. `fromSheet` does the same for an open panel. |
+| `creature` | `Blueprint`: a whole creature as numbers and choices (body plan, head, horns, back, tail, wings, weapon, markings) with its measured height, reach and length. It draws nothing; a game writes one builder that reads it. |
+| `terrain` | `noise` (hash, value, fbm, ridged, warp), `shape` (island envelope, terraces, volcano cone, river and canyon trenches, flat sites, and compact hills, ranges, plateaus, ridges and crater rims), `Grid` (a baked height field with sampling and slope) and `biome` (pick a niche from a climate). |
+| `route` | `route.Track` (roads, grind rails, slides, loops and corkscrews, spiral ramps, with the frame and banking a rider needs), `route.Port` and `fit` (where pieces click together, and why they do not), `route.launch` (jump reach, crossing a gap, aiming a spring or cannon) and `route.Network` (can a rider get everywhere from the start, and where the dead ends are). |
+| `field` | A fourth module, `forge_field`, which imports `forge`: solids as fields that are negative inside. Algebraic shapes (`Superellipsoid`, `Torus`, `Goursat`, `Heart`, `Barth`), `csg` (union, intersection and difference, sharp and smooth), `solve` (normals, crossings, landing a point on a skin) and `bake`, which turns any field into a mesh. Only `bake` takes an allocator. |
+| `perf` | A third module, `forge_perf`, which imports `forge` for its vectors: `bench` (the timing harness both games use: warm-up, repeats, best, median, worst and a budget, on the clock from the caller's `std.Io`), `Pool` (fixed slots with handles that go stale), `Grid` (a spatial hash for "what is near") and `batch` (eight-lane SIMD loops that give the plain loop's answers). |
+
+**Editor features (`src/editor`)**: what an editor needs on top of the primitives. They still draw nothing and read no device; a game or the editor app supplies the window, the panels and the input.
+
+| Folder | What it gives you |
+|---|---|
+| `studio` | The `forge_studio` module: bounded undo and redo (`History`, `Snapshot`, the `Readout` a panel shows, the Z key rule), `Knob` (one slider driving several parameters), `brush` (a smooth pull on a control cage), `symmetry` (what the mirror toggle says) and `OrbitView` (the orbit camera of a 3D editor, one rate per input device). |
+
+The asset format (`forge_asset`) and the mesh editing operations (`forge_edit`) join this tier next, from Heavy Water 3, where they already run on `std` alone.
 
 Anything with `evaluate(t)` and `tangent(t)` is a curve, so a game can sweep along its own.
 
@@ -117,7 +128,7 @@ FORGE_ZIG=0.17.0 python3 tools/zig.py build test  # the next one: the kit must b
 
 ## Not here yet
 
-Heightmap files, plant growth, skeletons with IK and construction pieces are on their way from the two games, in the order [docs/PLAN.md](docs/PLAN.md) gives. B-splines and NURBS, dual contouring for hard creases and an equation editor are what the polynomial work (slice 10) leaves for later. A node graph and sculpt brushes still belong to an editor that bakes meshes. Module-by-module notes, with status and open questions, are in [docs/MODULES.md](docs/MODULES.md).
+Heightmap files, plant growth, skeletons with IK and construction pieces are on their way from the two games into `src/primitives`, and the asset format and mesh editing into `src/editor`, in the order [docs/PLAN.md](docs/PLAN.md) gives. B-splines and NURBS, dual contouring for hard creases and an equation editor are what the polynomial work (slice 10) leaves for later. A node graph and sculpt brushes still belong to an editor that bakes meshes. Module-by-module notes, with status and open questions, are in [docs/MODULES.md](docs/MODULES.md).
 
 ## License
 

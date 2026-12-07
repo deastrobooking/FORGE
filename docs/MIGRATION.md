@@ -4,7 +4,7 @@ This guide is for moving a game's design tool (a creature generator, a terrain e
 
 ## 1. What the kit gives you
 
-Everything is reached from the one module, `@import("forge")`:
+The kit is in two tiers: primitives, which an engine builds on (`src/primitives`), and editor features on top of them (`src/editor`). A game imports modules by name and never needs the paths. Most of the primitives are reached from the one module, `@import("forge")`:
 
 | Name | What it is |
 |---|---|
@@ -15,11 +15,16 @@ Everything is reached from the one module, `@import("forge")`:
 | `Kit(rows, segments)` → `Tube`, `Body`, `Rings`, `superellipsoid` | The surfaces, sized once at compile time |
 | `superquadric`, `membrane` (`Membrane`, `Patch`, `patch`), `rings` | Superellipsoids, wing skins, the ring store |
 | `wing.wing`, `limb.limb`, `limb.muscled`, `tail.tailCurve`, `tail.tailSweep`, `horn.hornCurve`, `horn.curl`, `horn.hornSweep`, `feather.blade` | Anatomy: curves, joints and outlines, never drawing |
-| `mesh.fromRings` | Rings to vertex and index buffers with normals and UVs (takes an allocator) |
+| `Bezier(count)`, `BezierPatch(across, along)`, `sheet`, `Kit(...).Sheet` and `surface` | Curves of any degree, patches on a grid of control points, and the open-surface store a patch or a game's own `at(u, v)` fills |
+| `deform` (`Taper`, `Bend`, `Shear`, `Lattice`, `apply`) | Reshape rings or a sheet in place, with the normals turned to match |
+| `poly` (`powi`, `horner`, `chebyshev`, `harmonic`, `Polynomial`) | Polynomial arithmetic, and any polynomial in x, y and z with exact derivatives |
+| `mesh.fromRings`, `mesh.fromSheet` | Rings or a sheet to vertex and index buffers with normals and UVs (takes an allocator) |
 | `Blueprint` (`creature`) | A whole creature as data, with `height()`, `reach()` and `length()` |
-| `terrain.noise`, `terrain.shape`, `terrain.Grid`, `terrain.biome` | `hash`, `value`, `fbm`, `ridged`, `warp`; `envelope`, `terrace`, `Cone`, `trench`, `shelf`, `disc`; a baked height field; `classify` a climate into a niche |
+| `terrain.noise`, `terrain.shape`, `terrain.Grid`, `terrain.biome` | `hash`, `value`, `fbm`, `ridged`, `warp`; `envelope`, `terrace`, `Cone`, `trench`, `shelf`, `disc`, `mound`, `range`, `plateau`, `ridge`, `craterRim`; a baked height field; `classify` a climate into a niche |
 
-The editor services are a second module, `@import("forge_studio")`: `History(Command, capacity)`, `Snapshot(T)`, `Readout`, `Step` (undo and redo, and the Z key rule), `Knob`, `brush.pullStations`, `symmetry.label` and `message`, and `OrbitView`. A game draws their buttons and routes input to them itself.
+Two more primitive modules build on `forge`. `@import("forge_field")` is solids as fields: `Superellipsoid`, `Torus`, `Goursat`, `Heart`, `Barth`, `csg` to cut and blend them, `solve` for normals and landing a point on a skin, and `bake` to turn any field into a mesh. `@import("forge_perf")` is `bench`, `Pool`, `Grid` and `batch`.
+
+The editor services are the editor tier's first module, `@import("forge_studio")`: `History(Command, capacity)`, `Snapshot(T)`, `Readout`, `Step` (undo and redo, and the Z key rule), `Knob`, `brush.pullStations`, `symmetry.label` and `message`, and `OrbitView`. A game draws their buttons and routes input to them itself.
 
 Anything with `evaluate(t)` and `tangent(t)` is a curve, so `Tube.init` sweeps a game's own curves too.
 
@@ -46,7 +51,7 @@ test_step.dependOn(&b.addRunArtifact(forge_tests).step);
 
 ## 4. Moving a tool
 
-Using the kit from a game is section 2. Moving a tool *into* the kit is the recipe in [PLAN.md](PLAN.md#how-a-move-is-done): copy it in, strip game imports (including `enum_compat`), convert its maths to `V3`, keep its tests, leave the game's old file as a re-export, run the kit's tests on both compilers and both games' tests.
+Using the kit from a game is section 2. Moving a tool *into* the kit is the recipe in [PLAN.md](PLAN.md#how-a-move-is-done): copy it in (under `src/primitives` if an engine builds on it, `src/editor` if only an editor does), strip game imports (including `enum_compat`), convert its maths to `V3`, keep its tests, leave the game's old file as a re-export, run the kit's tests on both compilers and both games' tests.
 
 What each kind of tool can build on today:
 
@@ -57,4 +62,4 @@ What each kind of tool can build on today:
 
 ## 5. Not in the kit
 
-Signed-distance fields, marching cubes, a node graph and sculpt brushes belong to an editor that bakes meshes. When a game needs them they come in as a module of their own in this repository (as `forge_studio` is), not inside `forge`.
+A node graph and sculpt brushes belong to an editor that bakes meshes. When they come, they come in as modules of their own under `src/editor` (as `forge_studio` is), not inside `forge`; fields and baking arrived that way, as `forge_field`. The asset format and the mesh editing operations are next (slices 8 and 9). Every new module is imported by name, declared in `build.zig`, and added to `src/together.zig`.

@@ -64,7 +64,7 @@ Quadric error decimation of an indexed mesh, returning a level with a reported m
 - **Risk:** Godot's own note that LOD generation can introduce artifacts on skinned meshes ([Godot mesh LOD](https://docs.godotengine.org/en/stable/tutorials/3d/mesh_lod.html)). Test skinned meshes before claiming support.
 
 ### F6. Dual contouring as a second bake
-Add dual contouring to `field/isosurface.zig` using the field's gradients, as an option beside surface nets. Keep surface nets as the default.
+Add dual contouring to `src/primitives/field/isosurface.zig` using the field's gradients, as an option beside surface nets. Keep surface nets as the default.
 - **Why:** the field module's own header says sharp creases come out eased. Dual contouring recovers them when the field supplies gradients, and the algebraic shapes do.
 - **Exit test:** a box or a cut torus keeps its edge within one cell width of the true edge; a smooth shape gives the same result either way within tolerance.
 

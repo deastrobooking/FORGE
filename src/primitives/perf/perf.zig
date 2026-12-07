@@ -5,17 +5,17 @@
 //! a loop eight lanes at a time with the same answers as the plain loop.
 const std = @import("std");
 
-pub const bench = @import("perf/bench.zig");
-pub const Pool = @import("perf/pool.zig").Pool;
-pub const Grid = @import("perf/grid.zig").Grid;
-pub const batch = @import("perf/batch.zig");
+pub const bench = @import("bench.zig");
+pub const Pool = @import("pool.zig").Pool;
+pub const Grid = @import("grid.zig").Grid;
+pub const batch = @import("batch.zig");
 
 test {
     std.testing.refAllDecls(@This());
-    _ = @import("perf/bench.zig");
-    _ = @import("perf/pool.zig");
-    _ = @import("perf/grid.zig");
-    _ = @import("perf/batch.zig");
+    _ = @import("bench.zig");
+    _ = @import("pool.zig");
+    _ = @import("grid.zig");
+    _ = @import("batch.zig");
     _ = Pool(u8, 4);
     _ = Grid(16, 8);
 }

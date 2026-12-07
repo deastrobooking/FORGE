@@ -12,7 +12,7 @@
 //! takes an allocator.
 const std = @import("std");
 
-pub const shape = @import("field/shape.zig");
+pub const shape = @import("shape.zig");
 pub const Superellipsoid = shape.Superellipsoid;
 pub const Torus = shape.Torus;
 pub const Goursat = shape.Goursat;
@@ -21,19 +21,19 @@ pub const Barth = shape.Barth;
 pub const Moved = shape.Moved;
 pub const moved = shape.moved;
 
-pub const csg = @import("field/csg.zig");
-pub const solve = @import("field/solve.zig");
+pub const csg = @import("csg.zig");
+pub const solve = @import("solve.zig");
 
-pub const isosurface = @import("field/isosurface.zig");
+pub const isosurface = @import("isosurface.zig");
 pub const Box = isosurface.Box;
 pub const bake = isosurface.bake;
 
 test {
     std.testing.refAllDecls(@This());
-    _ = @import("field/shape.zig");
-    _ = @import("field/csg.zig");
-    _ = @import("field/solve.zig");
-    _ = @import("field/isosurface.zig");
+    _ = @import("shape.zig");
+    _ = @import("csg.zig");
+    _ = @import("solve.zig");
+    _ = @import("isosurface.zig");
 }
 
 test "field: a vented shell is two fields and a cut, baked into one closed mesh" {

@@ -20,6 +20,8 @@ Then, if a public name or behaviour changed, run each game's tests that touch th
 - Nothing here draws, reads input or names a game's subject.
 - No allocator while a surface is made; capacities are compile-time (`Kit`).
 - Every file has a `//!` header and its own tests.
+- Primitives (what an engine builds on) live in `src/primitives`; editor features live in `src/editor`. Editor modules may import primitives, never the reverse.
+- A module reaches another by name (`@import("forge")`), never by a path into its folder. `src/together.zig` builds every module at once to prove it; add a new module to it and to `build.zig`.
 - A public rename lands in both games in the same session, or the old name stays as a marked alias until both have moved.
 - Kit work happens in this repository, never in a copy inside a game.
 - The games' working trees are shared with other sessions: edit a game only through its adapter and build files, and leave uncommitted changes you did not make alone.

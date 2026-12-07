@@ -3,7 +3,7 @@
 //! level. Rebuilt each frame (`clear`, then `insert` each mover), with fixed storage and no
 //! allocator. Points are (x, z) as the kit's `V2`.
 const std = @import("std");
-const vec = @import("../math/vector.zig");
+const vec = @import("forge").vec;
 const V2 = vec.V2;
 
 pub fn Grid(comptime capacity: u32, comptime buckets: u32) type {

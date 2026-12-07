@@ -8,39 +8,41 @@ Written for: engineers in the games and the Fable prototype session who need to 
 
 | Module | Import | What it is | Status |
 |---|---|---|---|
-| kit | `@import("forge")` | Curves, sweeps, lofts, superquadrics, anatomy, meshes, blueprints, terrain, routes | Committed |
-| studio | `@import("forge_studio")` | Undo, knobs, brushes, mirror wording, orbit camera | Committed |
-| perf | `@import("forge_perf")` | Benchmark harness, pools, spatial grid, SIMD batch loops | Committed |
-| field | `@import("forge_field")` | Solids as fields: algebraic shapes, boolean and smooth combinations, skin finding, surface-nets bake | Committed (slice 10); no game bakes with it yet |
+| kit (primitives) | `@import("forge")` | Curves, sweeps, lofts, superquadrics, anatomy, meshes, blueprints, terrain, routes | Committed |
+| studio (editor) | `@import("forge_studio")` | Undo, knobs, brushes, mirror wording, orbit camera | Committed |
+| perf (primitives) | `@import("forge_perf")` | Benchmark harness, pools, spatial grid, SIMD batch loops | Committed |
+| field (primitives) | `@import("forge_field")` | Solids as fields: algebraic shapes, boolean and smooth combinations, skin finding, surface-nets bake | Committed (slice 10); no game bakes with it yet |
+
+The source is in two tiers: `src/primitives` (what an engine builds on) and `src/editor` (what an editor needs on top; `forge_asset` and `forge_edit` join `forge_studio` there). Editor modules may import primitives, never the reverse, and every module reaches another by name. `field` and `perf` both import the kit.
 
 Inside the kit, the new pieces are `forge.poly` (polynomials), `forge.Bezier` and `forge.BezierPatch` (Bézier curves and patches), `forge.sheet` and `forge.deform` (open surfaces and deformers).
 
-## Polynomials (`src/math/polynomial.zig`)
+## Polynomials (`src/primitives/math/polynomial.zig`)
 
 - `powi` (repeated squaring), `horner` (nested evaluation), `chebyshev`, `harmonic` (n-fold ridges, the saddle family).
 - `Polynomial`: any polynomial in x, y, z as a list of `Term`s, with exact derivatives. Its arithmetic is in f64 and returns f32 at the edge (`field`).
 - **Why f64:** a sixteenth power uses up an f32's digits. **Keep inputs near -1..1** by dividing by the shape's size first; high powers stay well behaved only there.
 
-## Bézier curves and patches (`src/curves/bezier.zig`, `src/surfaces/bezier_patch.zig`)
+## Bézier curves and patches (`src/primitives/curves/bezier.zig`, `src/primitives/surfaces/bezier_patch.zig`)
 
 - `Bezier3`, `Bezier`, and `deCasteljau` for curves of any control count.
 - `BezierPatch(across, along)`: a grid of control points giving `at(u, v)` and `normal`. Four by four is a bicubic panel (a plate, a visor); six by six adds room for a crease and a flare in one panel.
 - A patch fills a `Sheet` with `sheet.sample`, and patches that share an edge row make a larger skin.
 
-## Sheets (`src/surfaces/sheet.zig`)
+## Sheets (`src/primitives/surfaces/sheet.zig`)
 
 - The open-surface contract, beside `Rings` (which is for closed volumes). `rows` by `cols` points with a normal at each.
 - `u` runs across the columns, `v` along the rows, both 0..1. Normals follow the right-hand rule from `v` to `u`, so ground laid out with u along x and v along z faces up.
 - `sample` fills a sheet from anything with `at(u, v)`; `facing` gives the normal, and a surface's own normal is used over the measured one when it has one.
 - `Kit(rows, segments).surface(source, rows, cols)` is the kit-side constructor.
 
-## Deformers (`src/surfaces/deform.zig`)
+## Deformers (`src/primitives/surfaces/deform.zig`)
 
 - `Taper` (widen or narrow by height), `Bend`, `Shear`, and `Lattice(nx, ny, nz)` (a handful of control points pushing a whole model about).
 - Anything with `apply(point)` is a deformer. `apply(deformer, surface)` runs one over rings or a sheet and turns the normals with it. `normal` gives the turned normal for one point.
 - Deformers work in the shape's own space, before a `Basis` places it: up is y, forward x, right z. Their polynomials list coefficients lowest power first.
 
-## Solids as fields (`src/forge_field.zig` and `src/field/`)
+## Solids as fields (`src/primitives/field/`, root `field.zig`)
 
 A field gives each point a number: negative inside, zero on the skin, positive outside. The module is split four ways:
 
@@ -59,7 +61,7 @@ Only `bake` takes an allocator. Do not call it per frame.
 - **Gradients are exact where the shape supplies them,** and measured otherwise (`solve.measured`). Normals are as exact as the field, which is the point of baking from fields rather than from triangles.
 - **Settled:** the README used to defer fields and marching cubes to "a module of their own". This is that module. It is slice 10 in the plan, and the README's "Not here yet" now lists only what is still missing.
 
-## Batch maths (`src/perf/batch.zig`)
+## Batch maths (`src/primitives/perf/batch.zig`)
 
 - `horner` over a whole row of x values, for a profile or height curve.
 - `superellipsoid` at many points, for sampling a solid at every grid corner, the hot loop of baking.

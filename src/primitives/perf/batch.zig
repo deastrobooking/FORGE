@@ -3,7 +3,7 @@
 //! what its one-at-a-time loop would, so a game can switch to it without changing behaviour; the
 //! harness (`bench.zig`) says whether it paid.
 const std = @import("std");
-const vec = @import("../math/vector.zig");
+const vec = @import("forge").vec;
 const V2 = vec.V2;
 
 pub const lanes = 8;

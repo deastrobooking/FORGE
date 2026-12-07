@@ -10,7 +10,7 @@ Heavy Water 3 had already reached the same rule inside one game: tools that more
 
 ## The shape of the package
 
-One repository, several modules, each depending on `std` alone, so a game imports only what it needs:
+One repository, several modules, each depending on `std` alone (and, where the table says so, on the `forge` module beside it), so a game imports only what it needs:
 
 | Module | Holds | State |
 |---|---|---|
@@ -19,9 +19,20 @@ One repository, several modules, each depending on `std` alone, so a game import
 | `forge_studio` | Editor services that name no subject: undo history, knobs, the cage brush, the mirror's wording, the orbit view | Built (slice 2, Heavy Water side). Presets and more brushes later |
 | `forge_sound` | Chip synths, drums, effects, songs as text | Slice 6, optional |
 | `forge_field` | Solids as fields (negative inside): algebraic shapes with exact gradients, union, intersection and difference with smooth forms, landing a point on a skin, and baking any field into a mesh. Imports `forge` | Built in the kit (slice 10); no game bakes with it yet |
-| `forge_perf` | Measuring and fast paths in plain `std`: a benchmark harness both games run with the same budgets, fixed pools, a spatial hash grid, SIMD batch maths | Built in the kit (slice 7); no game measures with it yet |
+| `forge_perf` | Measuring and fast paths in plain `std`: a benchmark harness both games run with the same budgets, fixed pools, a spatial hash grid, SIMD batch maths. Imports `forge` for its vectors | Built in the kit (slice 7); no game measures with it yet |
 | `forge_asset` | The asset format the editor saves and the engines load: mesh, skeleton and skin, clips, materials and cel settings, sockets, logic hooks with stable string ids, versions, checks, a written spec | Slice 8 |
 | `forge_edit` | Mesh editing as operations on a document: select, sculpt, extrude, split, paint, optimise | Slice 9 |
+
+### Two tiers (owner, 2026-12-07)
+
+The source is split by who builds on it, so that engines inherit the primitives and the editor grows beside them:
+
+- `src/primitives` is what a game engine builds on: `forge` (root `src/primitives/forge.zig`, spanning `math`, `curves`, `surfaces`, `anatomy`, `mesh`, `creature`, `terrain` and `route`), `forge_field` (`field/`) and `forge_perf` (`perf/`). `forge_sound` would join them.
+- `src/editor` is what an editor needs on top: `forge_studio` (`studio/`) now, `forge_asset` (`asset/`) and `forge_edit` (`edit/`) next, and new editor modules as they are wanted.
+
+A mesh editor on `std` alone is the aim of the editor tier. Mach has none, nothing serves iOS, and Heavy Water 3 already has the operations (`asset/MeshEdit.zig` imports only `std`, its mesh and its model). The tier still draws nothing: the window, the panels and the input belong to the editor app and the games.
+
+Module names did not change with the move, so no game's imports did. Each module's root file sits in its own folder. `src/together.zig` is a test that imports every module in one build, as a game does.
 
 ## Rules every module keeps
 
@@ -52,6 +63,11 @@ So both always build against the working copy of the kit. A change made from one
 
 8. **A public name changes in both games in the same session,** or the old name stays as an alias marked `// old name, remove once <game> has moved` until both have moved.
 
+The tiers add two more:
+
+9. **Editor modules may import primitives; primitives never import editor modules.** A game that wants no editor compiles none of it.
+10. **A module reaches another by name, never by path.** `@import("forge")`, with the import declared in `build.zig`, not `@import("../math/vector.zig")`. A file two modules both reach by path belongs to both, and the compiler refuses any build that imports the two together; `forge_perf` did this until the move, and `src/together.zig` now catches it.
+
 For release builds a game can pin a commit of https://github.com/deastrobooking/FORGE (`.url = "git+https://github.com/deastrobooking/FORGE#<commit>"` with its `.hash`, which `zig fetch --save` writes) instead of the sibling path, and record the kit commit it shipped with.
 
 ## Slices
@@ -64,9 +80,9 @@ For release builds a game can pin a commit of https://github.com/deastrobooking/
 | 3. Growth | L-systems and space colonization as `forge.flora` | HW3 `procedural/flora/LSystem`, `SpaceColonization`, `procedural/Seed` (710 lines) | A NOVABOY plant grows from it (the nature-forge direction) |
 | 4. Rigs | Quaternion and matrix on SIMD vectors; skeleton, two-bone IK and spring bones; Heavy Water's curve and loft merged with the kit's | HW3 `character/skeleton`, `ik`, `spring`, `curve`, `loft` | One creature in each game is posed through the kit |
 | 5. Construction | Arches, masonry, terrain tiles, grade stamps, street sockets | NOVABOY `world/construction/` (398 lines; one import of `course/list.zig` to cut first) | Heavy Water's block building can use the pieces |
-| **5a. Routes** (owner, 2026-12-07) | Tracks, ports and joins, launch arcs and the reachability network as `forge.route`, so a level builder snaps pieces at open ports and refuses a gap nobody can cross, and a test proves a level connects | NOVABOY `world/course/pieces.zig` (`Track`), `world/route/Port.zig`, `joins.zig`, the jump arithmetic in `player/Player.zig` | **Kit: built 2026-12-07** (`src/route/`, 10 tests on both compilers; geometry only, NOVABOY's copy stays until its cutover). Done when Heavy Water's piece builder places pieces through it and NOVABOY's course pieces hold a `forge.route.Track` |
+| **5a. Routes** (owner, 2026-12-07) | Tracks, ports and joins, launch arcs and the reachability network as `forge.route`, so a level builder snaps pieces at open ports and refuses a gap nobody can cross, and a test proves a level connects | NOVABOY `world/course/pieces.zig` (`Track`), `world/route/Port.zig`, `joins.zig`, the jump arithmetic in `player/Player.zig` | **Kit: built 2026-12-07** (`src/primitives/route/`, 10 tests on both compilers; geometry only, NOVABOY's copy stays until its cutover). Done when Heavy Water's piece builder places pieces through it and NOVABOY's course pieces hold a `forge.route.Track` |
 | 6. Sound (optional) | The Sound Lab engine and Heavy Water's Groovebox side by side, then merged where they agree | NOVABOY `music/` (about 2,900 std-only lines), HW3 `audio/Synth`, `Groovebox` | Decided before starting |
-| 7. `forge_perf` (owner, 2026-12-07) | First the benchmark harness (a timed loop with warm-up, repeats and a budget, reporting the median and worst), then fixed pools, a spatial hash grid and SIMD batch maths where the harness shows they pay | New | **Kit: built 2026-12-07** (`src/forge_perf.zig` and `src/perf/`: `bench` with warm-up, up to 64 repeats, best, median, worst and a budget on the monotonic clock from the caller's `std.Io`; `Pool` with stale handles; `Grid`, a spatial hash; `batch.nearest` and `batch.integrate` on eight lanes, equal to their plain loops; 7 tests on both compilers). Done when both games time the same kit calls with it and one hot loop in each is measured before and after |
+| 7. `forge_perf` (owner, 2026-12-07) | First the benchmark harness (a timed loop with warm-up, repeats and a budget, reporting the median and worst), then fixed pools, a spatial hash grid and SIMD batch maths where the harness shows they pay | New | **Kit: built 2026-12-07** (`src/primitives/perf/`: `bench` with warm-up, up to 64 repeats, best, median, worst and a budget on the monotonic clock from the caller's `std.Io`; `Pool` with stale handles; `Grid`, a spatial hash; `batch.nearest` and `batch.integrate` on eight lanes, equal to their plain loops; 7 tests on both compilers). Done when both games time the same kit calls with it and one hot loop in each is measured before and after |
 | 8. `forge_asset` (owner, 2026-12-07) | Heavy Water's `render/Mesh`, `asset/Model` (HWMS), `Guid`, `Meta` and `Pack` with a written spec; then skeleton, skin and clips (with slice 4); then materials, lighting and logic hooks as data | HW3 `render/Mesh.zig` (std only), `asset/Model.zig`, `Guid.zig`; `Meta` and `Pack` after slice 1 (they need the heightmap) | Heavy Water imports its mesh format from the kit and a NOVABOY test loads an HWMS file |
 | 9. `forge_edit` | `MeshEdit` first (needs only `Mesh` and `Model`); `MeshOptimize` once rigs are in (it imports the skeleton) | HW3 `asset/MeshEdit.zig` (1,832 lines), `MeshOptimize.zig` | The editor app and Heavy Water's vertex tools call the same operations |
 | 10. Polynomial shapes and fields (owner, 2026-12-07) | The worked examples of [Feature_notes.md](Feature_notes.md) as kit code, in the kit's conventions (y up, SIMD vectors, compile-time capacities). In `forge`: `poly` (whole powers, Horner, Chebyshev, harmonic heights, `Polynomial` with exact derivatives in f64), `Bezier(count)` and `deCasteljau`, `BezierPatch`, the `Sheet` contract for open surfaces with `mesh.fromSheet`, `deform` (taper, bend, shear, the control lattice, and normals that turn with the skin), and compact terrain shapes (`mound`, `range`, `plateau`, `ridge`, `craterRim`). In `forge_field`: superellipsoid, torus, Goursat, heart and Barth fields, `csg`, `solve` (gradient, normal, distance estimate, `bracket`, `project` with a landed flag) and `bake` by surface nets. In `forge_perf`: `batch.horner` and `batch.superellipsoid` | New, from the notes | **Kit: built 2026-12-07** (30 tests on both compilers). Done when one panel or solid in each game is made through it, and the bake is timed with `forge_perf` |
@@ -75,17 +91,19 @@ Left for later from the same notes, in the order they pay: B-splines and NURBS (
 
 ### The editor and the asset format (owner, 2026-12-07)
 
-The design tools become a second product, an editor app in its own repository with a licence the owner chooses, built on this kit. The app holds what a library must not: the Mach window, the viewport, panels, file dialogs and a preview in the games' look. Forge holds what the app and the engines must agree on: the asset format (`forge_asset`) and the editing operations (`forge_edit`), so an asset saved by the editor loads in a game with nothing converted and nothing lost. Heavy Water's in-game DESIGN MODE stays and runs on the same code. NOVABOY and Heavy Water stay separate games; NOVABOY's heroes Six and Genova cross into Heavy Water, and the format is how characters and pets will cross both ways.
+The design tools become a second product, an editor app in its own repository with a licence the owner chooses, built on this kit. The app holds what a library must not: the Mach window, the viewport, panels, file dialogs and a preview in the games' look. Forge holds what the app and the engines must agree on, in `src/editor`: the asset format (`forge_asset`) and the editing operations (`forge_edit`), so an asset saved by the editor loads in a game with nothing converted and nothing lost. Heavy Water's in-game DESIGN MODE stays and runs on the same code. NOVABOY and Heavy Water stay separate games; NOVABOY's heroes Six and Genova cross into Heavy Water, and the format is how characters and pets will cross both ways.
 
 glTF stays out of the kit's `std`-only rule by taking images already decoded from its caller; the games and the app keep the image decoder. The format may keep fixed-layout `extern struct`s on disk and convert to `V3` only where it calls the shape code.
 
 Order: slice 1 (terrain, which `Meta` and `Pack` need), then 8 (format), then 9 (`MeshEdit`), then 4 (rigs, with `MeshOptimize` and clips), then the editor repository (open a GLB, edit it, save HWMS, see it in Heavy Water unchanged), then glTF in and out.
 
+Open, to settle when slice 8 starts: there are two mesh types. The kit's `mesh.Mesh` is plain vertices and indices; Heavy Water's `render/Mesh` is the one `MeshEdit` works on. They should become one, so that what `fromRings`, `fromSheet` and `forge_field.bake` make is what `forge_edit` edits.
+
 ### NOVABOY's cutover (the rest of slice 0)
 
 When the kit was split, another session had uncommitted work inside NOVABOY's `forge/` (Dawn Isle daylight, `terrain/daylight.zig`, and new land shapes in `terrain/shape.zig`). Moving the folder then would have stranded that work, so NOVABOY still builds its in-tree copy. Once that work is committed:
 
-1. Bring the new commits across with their history: in a scratch clone of NOVABOY, `git filter-branch --subdirectory-filter forge -- main`, then in this repository `git pull <scratch clone> main` (old commits keep their ids, so only the new ones arrive; the docs commits here merge cleanly).
+1. Bring the new commits across with their history: in a scratch clone of NOVABOY, `git filter-branch --subdirectory-filter forge -- main`, then in this repository `git pull <scratch clone> main` (old commits keep their ids, so only the new ones arrive; the docs commits here merge cleanly). The kit's files have since moved under `src/primitives` and `src/editor`: git follows the move for files that existed, and a file new in NOVABOY's copy (`terrain/daylight.zig`) arrives under the old `src/` path and is moved to `src/primitives/` in the merge commit.
 2. In NOVABOY: add `.forge = .{ .path = "../forge" }` to `build.zig.zon` and drop `"forge"` from its `paths`; make `forgeModule` return `b.dependency("forge", .{ .target = target, .optimize = optimize }).module("forge")`; `git rm -r forge`.
 3. Run NOVABOY's `build test`, `build`, and `SHOT=isle build shots`; run this repository's tests on both compilers.
 4. Point NOVABOY's docs at this repository (README, `docs/Developer/Architecture_guidelines.md`, `docs/Developer/forge_migration.md`).
@@ -98,7 +116,7 @@ Renderers and shading (NOVABOY `render/Geometry`, `shade`, `Raster`; Heavy Water
 
 ## How a move is done
 
-1. Copy the file into the kit, strip its game imports, convert its maths to the kit's vectors, keep its tests.
+1. Copy the file into the kit, under `src/primitives` if an engine builds on it or `src/editor` if only an editor does, strip its game imports, convert its maths to the kit's vectors, keep its tests.
 2. Leave the game's old file as a re-export of the kit's, so callers do not change (the pattern Heavy Water's `tools/split_decls.py` uses), or, when the file is itself a type (a Zig file with fields cannot be re-exported), point its callers at the kit and delete it, as slice 2 did. Remove the copy in the other game.
 3. Run the kit's tests on both compilers, then both games' test steps.
 4. Commit in each repository; each message names the commit in the other.

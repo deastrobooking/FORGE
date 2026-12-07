@@ -43,19 +43,20 @@ What the kit does today, the work that would make it stand out, in what order, a
 - `std` only; draws nothing; reads no input; names no game subject.
 - No allocator on a drawing path; ring capacities chosen at compile time with `Kit(rows, segments)`.
 - Every file has a `//!` header and tests; builds on Zig 0.16.0-dev and 0.17.0.
+- Two tiers: `src/primitives` for what an engine builds on, `src/editor` for what an editor needs on top. Editor modules may import primitives, never the reverse, and modules reach each other by name only; `src/together.zig` builds all of them at once.
 
 ## 2. Review log
 
 **2026-12-07, first pass**
-- Fixed: `src/surfaces/rings.zig` had no tests (rule 6). Added one.
-- Fixed: `src/perf/grid.zig` cast NaN, infinite and huge coordinates to integers, which is undefined behaviour and panics in safe builds. `insert` now refuses non-finite points, `query` returns nothing for a non-finite centre or radius, and cell indices clamp to the i32 range. Tests cover all three.
+- Fixed: `src/primitives/surfaces/rings.zig` had no tests (rule 6). Added one.
+- Fixed: `src/primitives/perf/grid.zig` cast NaN, infinite and huge coordinates to integers, which is undefined behaviour and panics in safe builds. `insert` now refuses non-finite points, `query` returns nothing for a non-finite centre or radius, and cell indices clamp to the i32 range. Tests cover all three.
 - Withdrawn: an earlier note said `History.push` merges into the wrong command after an undo. Rechecked: it merges into the command before the undone one, and the redo tail is dropped first, so the state is correct.
-- Open, low: comments in `src/forge.zig` and `src/route/track.zig` name NOVABOY. Rule 3 is about code; reword the route comment to describe the shape, not the game.
+- Open, low: comments in `src/primitives/forge.zig` and `src/primitives/route/track.zig` name NOVABOY. Rule 3 is about code; reword the route comment to describe the shape, not the game.
 - Settled: `docs/Feature_notes.md` is a mathematics tutorial, not a feature list. Its worked examples became slice 10, and it stays as that slice's reference.
 - Open: `query` on a huge radius loops over every cell in the range. Callers should bound radius; a test or a documented cap would make that explicit.
 
 **2026-12-07, review at merge**
-- Open: `forge` and `forge_perf` cannot be imported into the same build. `perf/grid.zig` and `perf/batch.zig` import `../math/vector.zig` by path, so the compiler finds that file in two modules and refuses. No game imports both yet. The fix is for `forge_perf` to import the `forge` module, as `forge_field` does; done when a test build imports all four modules together.
+- Fixed with the move into tiers: `forge` and `forge_perf` could not be imported into the same build, because `perf/grid.zig` and `perf/batch.zig` imported `../math/vector.zig` by path and the compiler found that file in two modules. `forge_perf` now imports the `forge` module by name, as `forge_field` does, and `src/together.zig` is a test build that imports all four modules together.
 - Open: a superellipsoid from `superquadric.rings`, baked with `mesh.fromRings`, comes out with its triangles facing inward (168 of 190 in a check on a 9 by 12 ball), so a renderer that culls back faces hides it. Tubes bake facing outward. The fix changes what both games get, so it needs both games' tests.
 - Open: on `Grid.query` with a huge radius (first pass, above): since the clamp it no longer panics but walks every cell in range, which does not finish. Walking the points instead, whenever the range holds more cells than the grid holds points, would bound it.
 
