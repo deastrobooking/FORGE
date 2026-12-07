@@ -47,7 +47,7 @@ So both always build against the working copy of the kit. A change made from one
 
 8. **A public name changes in both games in the same session,** or the old name stays as an alias marked `// old name, remove once <game> has moved` until both have moved.
 
-For release builds, once this repository has a remote, a game can pin a commit (`.url = "git+https://github.com/<owner>/forge#<commit>"` with its `.hash`) instead of the sibling path, and record the kit commit it shipped with.
+For release builds a game can pin a commit of https://github.com/deastrobooking/FORGE (`.url = "git+https://github.com/deastrobooking/FORGE#<commit>"` with its `.hash`, which `zig fetch --save` writes) instead of the sibling path, and record the kit commit it shipped with.
 
 ## Slices
 
