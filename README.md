@@ -7,7 +7,7 @@ Two games take it as a package:
 - **NOVABOY** (`../NOVABOY`). Its pets are drawn through the kit, and Dawn Isle's land is `terrain` and its 67 creatures are `Blueprint`s. The designs the kit grew from are NOVABOY's `docs/feature/Monster_designer.md` and `docs/feature/nature_forge.md`.
 - **Heavy Water 3** (`../Heavy-Water-3`). It imports the kit through `src/creature/Forge.zig`, which maps its `Vec3` and axes onto the kit's.
 
-Forge was split out of NOVABOY on 2026-12-06 with its history. What moves in next, and the rules that keep it shareable, are in [docs/PLAN.md](docs/PLAN.md). Moving a game's tool onto the kit: [docs/MIGRATION.md](docs/MIGRATION.md). Rules for anyone (or any agent) editing it: [AGENTS.md](AGENTS.md).
+Forge was split out of NOVABOY on 2026-12-06 with its history; it lives at https://github.com/deastrobooking/FORGE. What moves in next, and the rules that keep it shareable, are in [docs/PLAN.md](docs/PLAN.md). Moving a game's tool onto the kit: [docs/MIGRATION.md](docs/MIGRATION.md). Rules for anyone (or any agent) editing it: [AGENTS.md](AGENTS.md).
 
 ## What is in it
 
@@ -98,3 +98,7 @@ FORGE_ZIG=0.17.0 python3 tools/zig.py build test  # the next one: the kit must b
 ## Not here yet
 
 Heightmap files, editor services (undo, knobs, brushes, mirror, orbit view), plant growth, skeletons with IK and construction pieces are on their way from the two games, in the order [docs/PLAN.md](docs/PLAN.md) gives. Signed-distance fields, marching cubes, a node graph and sculpt brushes belong to an editor that bakes meshes; they would come in as a module of their own.
+
+## License
+
+Apache License 2.0, see [LICENSE](LICENSE).
