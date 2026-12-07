@@ -52,7 +52,10 @@ pub const tail = @import("anatomy/tail.zig");
 pub const horn = @import("anatomy/horn.zig");
 pub const feather = @import("anatomy/feather.zig");
 
+/// Baking rings and sheets into meshes, and `Mesh` itself: the one mesh type the kit's bakers
+/// make, the asset format saves and the mesh editor edits.
 pub const mesh = @import("mesh/indexed_mesh.zig");
+pub const Mesh = mesh.Mesh;
 
 /// A creature as data: body plan and proportions, for a game to draw with the kit.
 pub const creature = @import("creature/blueprint.zig");

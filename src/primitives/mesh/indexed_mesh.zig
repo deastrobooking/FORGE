@@ -1,25 +1,14 @@
-//! An indexed triangle mesh, for a game whose renderer wants vertex and index buffers instead of
-//! drawing rings itself. `fromRings` turns any forged volume into one, with normals and a UV
-//! unwrap (round the surface is U, along it is V). The seam's vertices are doubled so a texture
-//! wraps without smearing. `fromSheet` does the same for an open panel, whose U and V are its own.
+//! Baking forged surfaces into meshes, for a game whose renderer wants vertex and index buffers
+//! instead of drawing rings itself. `fromRings` turns any forged volume into a `Mesh`, with normals
+//! and a UV unwrap (round the surface is U, along it is V). The seam's vertices are doubled so a
+//! texture wraps without smearing. `fromSheet` does the same for an open panel, whose U and V are
+//! its own. The mesh is the kit's one mesh type (`Mesh.zig`), so what is baked here can be saved by
+//! `forge_asset` and edited by `forge_edit` as it is; its vertices start white.
 const std = @import("std");
 const vec = @import("../math/vector.zig");
 
-pub const Vertex = struct {
-    position: [3]f32,
-    normal: [3]f32,
-    uv: [2]f32,
-};
-
-pub const Mesh = struct {
-    vertices: []Vertex,
-    indices: []u32,
-
-    pub fn deinit(self: Mesh, allocator: std.mem.Allocator) void {
-        allocator.free(self.vertices);
-        allocator.free(self.indices);
-    }
-};
+pub const Mesh = @import("Mesh.zig");
+pub const Vertex = Mesh.Vertex;
 
 /// Triangulate a `Rings` surface (anything with `position`, `normal`, `rows` and `segments`).
 pub fn fromRings(allocator: std.mem.Allocator, rings: anytype) !Mesh {

@@ -18,13 +18,13 @@ The kit is in two tiers: primitives, which an engine builds on (`src/primitives`
 | `Bezier(count)`, `BezierPatch(across, along)`, `sheet`, `Kit(...).Sheet` and `surface` | Curves of any degree, patches on a grid of control points, and the open-surface store a patch or a game's own `at(u, v)` fills |
 | `deform` (`Taper`, `Bend`, `Shear`, `Lattice`, `apply`) | Reshape rings or a sheet in place, with the normals turned to match |
 | `poly` (`powi`, `horner`, `chebyshev`, `harmonic`, `Polynomial`) | Polynomial arithmetic, and any polynomial in x, y and z with exact derivatives |
-| `mesh.fromRings`, `mesh.fromSheet` | Rings or a sheet to vertex and index buffers with normals and UVs (takes an allocator) |
+| `Mesh`, `mesh.fromRings`, `mesh.fromSheet` | The one mesh type (vertices with position, normal, UV and colour; `Mesh.cube`, `orb`, `tube` and other stock solids), and rings or a sheet baked into one (takes an allocator) |
 | `Blueprint` (`creature`) | A whole creature as data, with `height()`, `reach()` and `length()` |
 | `terrain.noise`, `terrain.shape`, `terrain.Grid`, `terrain.biome` | `hash`, `value`, `fbm`, `ridged`, `warp`; `envelope`, `terrace`, `Cone`, `trench`, `shelf`, `disc`, `mound`, `range`, `plateau`, `ridge`, `craterRim`; a baked height field; `classify` a climate into a niche |
 
 Two more primitive modules build on `forge`. `@import("forge_field")` is solids as fields: `Superellipsoid`, `Torus`, `Goursat`, `Heart`, `Barth`, `csg` to cut and blend them, `solve` for normals and landing a point on a skin, and `bake` to turn any field into a mesh. `@import("forge_perf")` is `bench`, `Pool`, `Grid` and `batch`.
 
-The editor services are the editor tier's first module, `@import("forge_studio")`: `History(Command, capacity)`, `Snapshot(T)`, `Readout`, `Step` (undo and redo, and the Z key rule), `Knob`, `brush.pullStations`, `symmetry.label` and `message`, and `OrbitView`. A game draws their buttons and routes input to them itself.
+The editor services are the editor tier's first module, `@import("forge_studio")`: `History(Command, capacity)`, `Snapshot(T)`, `Readout`, `Step` (undo and redo, and the Z key rule), `Knob`, `brush.pullStations`, `symmetry.label` and `message`, and `OrbitView`. A game draws their buttons and routes input to them itself. Beside it are `@import("forge_asset")`, with `Model` and the HWMS file format (`Model.decode`, `model.encode`, `Model.fromMesh`), and `@import("forge_edit")`, with `Editor`: mesh editing in place on a model, every change an undoable stroke.
 
 Anything with `evaluate(t)` and `tangent(t)` is a curve, so `Tube.init` sweeps a game's own curves too.
 
@@ -62,4 +62,4 @@ What each kind of tool can build on today:
 
 ## 5. Not in the kit
 
-A node graph and sculpt brushes belong to an editor that bakes meshes. When they come, they come in as modules of their own under `src/editor` (as `forge_studio` is), not inside `forge`; fields and baking arrived that way, as `forge_field`. The asset format and the mesh editing operations are next (slices 8 and 9). Every new module is imported by name, declared in `build.zig`, and added to `src/together.zig`.
+A node graph and sculpt brushes belong to an editor that bakes meshes. When they come, they come in as modules of their own under `src/editor` (as `forge_studio` is), not inside `forge`; fields and baking arrived that way, as `forge_field`. The model format and the mesh editor arrived the same way (`forge_asset`, `forge_edit`); the rest of the asset format is next. Every new module is imported by name, declared in `build.zig`, and added to `src/together.zig`.

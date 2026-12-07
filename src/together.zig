@@ -8,8 +8,10 @@ const forge = @import("forge");
 const field = @import("forge_field");
 const perf = @import("forge_perf");
 const studio = @import("forge_studio");
+const asset = @import("forge_asset");
+const edit = @import("forge_edit");
 
-test "together: a solid is baked, its vertices found by the grid, and a knob turned, in one build" {
+test "together: a solid is baked, found by the grid, saved, loaded and edited, in one build" {
     const allocator = std.testing.allocator;
     const plate: field.Superellipsoid = .{ .radii = .{ 1, 0.5, 1 }, .exponent = 8 };
     const mesh = try field.bake(allocator, plate, .{ .min = .{ -1.2, -0.7, -1.2 }, .max = .{ 1.2, 0.7, 1.2 } }, .{ .cells = .{ 12, 8, 12 } });
@@ -27,7 +29,23 @@ test "together: a solid is baked, its vertices found by the grid, and a knob tur
     const found = grid.query(.{ 1, 0 }, 0.3, &near);
     try std.testing.expect(found > 0 and found < mesh.vertices.len);
 
-    // And an editor service from the other tier sits beside them.
+    // The editor tier takes the same mesh as it is: saved as a model, loaded back, and edited.
+    const copy = try allocator.dupe(forge.Mesh.Vertex, mesh.vertices);
+    errdefer allocator.free(copy);
+    const indices = try allocator.dupe(u32, mesh.indices);
+    const saved = try asset.Model.fromMesh(allocator, .{ .vertices = copy, .indices = indices }, .{});
+    defer saved.deinit(allocator);
+    const bytes = try saved.encode(allocator);
+    defer allocator.free(bytes);
+    var model = try asset.Model.decode(allocator, bytes);
+    defer model.deinit(allocator);
+    try std.testing.expectEqual(mesh.vertices.len, model.mesh.vertices.len);
+    var editor = try edit.Editor.init(allocator, &model);
+    defer editor.deinit();
+    const hit = editor.pick(.{ 0, 5, 0 }, .{ 0, -1, 0 }, false) orelse return error.TestUnexpectedResult;
+    try std.testing.expectApproxEqAbs(@as(f32, 0.5), hit.point[1], 0.02);
+
+    // And the editor services sit beside them.
     _ = studio.Knob;
     _ = studio.History;
 }

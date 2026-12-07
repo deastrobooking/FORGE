@@ -10,11 +10,12 @@ A procedural modelling kit in plain Zig, and the home of the design tools shared
 - **Panels and solids.** Bézier patches for plates and visors, deformers that taper, bend and reshape what is already made, and solids as fields that are cut, blended and baked into a mesh.
 - **Levels that connect.** Track pieces snap at open ports, and a reachability check proves a level can be finished.
 - **Editors that behave alike.** Undo and redo, knobs, brushes and an orbit camera that every design tool can share, in a tier of their own that a game can leave out.
+- **A mesh editor with no window.** Pick, select, sculpt, paint, weight, extrude, split and tear off, each one undoable step on a model, with a file format that checks what it loads. A game or an editor app supplies the screen and the input.
 - **Fast and bounded.** No allocator on any drawing path, capacities fixed at compile time, `std` only, and a benchmark harness that times the same way in every game.
 
 The full list, the order of the work that comes next, and what each step must prove before it counts as done are in [docs/FEATURES.md](docs/FEATURES.md).
 
-**Status:** the kit's tests pass on Zig 0.16.0-dev and 0.17.0. Heavy Water 3 imports it; NOVABOY's cutover to the shared copy is still to come ([docs/PLAN.md](docs/PLAN.md), slice 0).
+**Status:** the kit's tests pass on Zig 0.16.0-dev and 0.17.0. Heavy Water 3 imports it; NOVABOY's cutover to the shared copy is still to come ([docs/PLAN.md](docs/PLAN.md), slice 0). The mesh, the model format and the mesh editor came from Heavy Water 3, which still builds its own copies until its cutover (same document).
 
 Two games take it as a package:
 
@@ -35,7 +36,7 @@ The source is in two tiers, by who builds on it. Editor modules may import primi
 | `curves` | `Bezier3`, `Bezier(count)` (any degree), `Path` (Catmull-Rom through points), `Spiral`, `span` (a stretch of a longer curve), and the rotation-minimising frame that carries a section along any of them without flipping. |
 | `surfaces` | `Sweep` and `Tube` (one section along a curve: taper, swell, ribs, ridges, twist), `LoftProfile` and `Body` (a torso through several sections), superellipsoids, and wing membranes. Open surfaces: `BezierPatch`, the `Sheet` a patch or a game's own `at(u, v)` fills, and `deform` (taper, bend, shear and a control lattice, run over rings or a sheet with the normals turned to match). |
 | `anatomy` | Wings (arm, fingers, panels, flight feathers), jointed limbs, tails by style, horns and ram curls, feather blades. These return curves, joints and outlines; they draw nothing. |
-| `mesh` | `fromRings`: any forged surface as vertex and index buffers with normals and UVs. `fromSheet` does the same for an open panel. |
+| `mesh` | `Mesh`, the one mesh type everything here makes, saves and edits (position, normal, UV and colour per vertex), with stock solids to block a level out with: cube, block, quarter pipe, wheel, tube, orb, drum, spike, shrub. `fromRings`: any forged surface as a `Mesh` with normals and UVs. `fromSheet` does the same for an open panel. |
 | `creature` | `Blueprint`: a whole creature as numbers and choices (body plan, head, horns, back, tail, wings, weapon, markings) with its measured height, reach and length. It draws nothing; a game writes one builder that reads it. |
 | `terrain` | `noise` (hash, value, fbm, ridged, warp), `shape` (island envelope, terraces, volcano cone, river and canyon trenches, flat sites, and compact hills, ranges, plateaus, ridges and crater rims), `Grid` (a baked height field with sampling and slope) and `biome` (pick a niche from a climate). |
 | `route` | `route.Track` (roads, grind rails, slides, loops and corkscrews, spiral ramps, with the frame and banking a rider needs), `route.Port` and `fit` (where pieces click together, and why they do not), `route.launch` (jump reach, crossing a gap, aiming a spring or cannon) and `route.Network` (can a rider get everywhere from the start, and where the dead ends are). |
@@ -47,8 +48,8 @@ The source is in two tiers, by who builds on it. Editor modules may import primi
 | Folder | What it gives you |
 |---|---|
 | `studio` | The `forge_studio` module: bounded undo and redo (`History`, `Snapshot`, the `Readout` a panel shows, the Z key rule), `Knob` (one slider driving several parameters), `brush` (a smooth pull on a control cage), `symmetry` (what the mirror toggle says) and `OrbitView` (the orbit camera of a 3D editor, one rate per input device). |
-
-The asset format (`forge_asset`) and the mesh editing operations (`forge_edit`) join this tier next, from Heavy Water 3, where they already run on `std` alone.
+| `asset` | The `forge_asset` module, which imports `forge`: `Model`, a mesh with its materials, submeshes, bounds, skin and cel pens, and the HWMS file format (`Model.decode` checks a file end to end before returning it; `model.encode` writes one). |
+| `edit` | The `forge_edit` module, which imports `forge` and `forge_asset`: `Editor`, mesh editing in place on a `Model`. Picking by ray, vertex, face and island selection, soft move, rotate and scale, sculpt and paint brushes with blend modes and mirroring, gradients, bone weights, cel pens, a lattice, extrude, split, collapse, delete, and tearing a selection off as its own model. Every change is an undoable stroke, and the touched vertices are queued for a partial upload. |
 
 Anything with `evaluate(t)` and `tangent(t)` is a curve, so a game can sweep along its own.
 
@@ -128,7 +129,7 @@ FORGE_ZIG=0.17.0 python3 tools/zig.py build test  # the next one: the kit must b
 
 ## Not here yet
 
-Heightmap files, plant growth, skeletons with IK and construction pieces are on their way from the two games into `src/primitives`, and the asset format and mesh editing into `src/editor`, in the order [docs/PLAN.md](docs/PLAN.md) gives. B-splines and NURBS, dual contouring for hard creases and an equation editor are what the polynomial work (slice 10) leaves for later. A node graph and sculpt brushes still belong to an editor that bakes meshes. Module-by-module notes, with status and open questions, are in [docs/MODULES.md](docs/MODULES.md).
+Heightmap files, plant growth, skeletons with IK and construction pieces are on their way from the two games into `src/primitives`, and the rest of the asset format (skeletons, clips, materials, a written spec) and mesh optimising into `src/editor`, in the order [docs/PLAN.md](docs/PLAN.md) gives. B-splines and NURBS, dual contouring for hard creases and an equation editor are what the polynomial work (slice 10) leaves for later. A node graph and sculpt brushes still belong to an editor that bakes meshes. Module-by-module notes, with status and open questions, are in [docs/MODULES.md](docs/MODULES.md).
 
 ## License
 

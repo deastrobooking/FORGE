@@ -9,11 +9,13 @@ Written for: engineers in the games and the Fable prototype session who need to 
 | Module | Import | What it is | Status |
 |---|---|---|---|
 | kit (primitives) | `@import("forge")` | Curves, sweeps, lofts, superquadrics, anatomy, meshes, blueprints, terrain, routes | Committed |
+| asset (editor) | `@import("forge_asset")` | `Model` and the HWMS file format; names the kit's `Mesh` too | Committed (slice 8, kit side); Heavy Water still builds its own copy |
+| edit (editor) | `@import("forge_edit")` | `Editor`: mesh editing as undoable operations on a model | Committed (slice 9, kit side); Heavy Water still builds its own copy |
 | studio (editor) | `@import("forge_studio")` | Undo, knobs, brushes, mirror wording, orbit camera | Committed |
 | perf (primitives) | `@import("forge_perf")` | Benchmark harness, pools, spatial grid, SIMD batch loops | Committed |
 | field (primitives) | `@import("forge_field")` | Solids as fields: algebraic shapes, boolean and smooth combinations, skin finding, surface-nets bake | Committed (slice 10); no game bakes with it yet |
 
-The source is in two tiers: `src/primitives` (what an engine builds on) and `src/editor` (what an editor needs on top; `forge_asset` and `forge_edit` join `forge_studio` there). Editor modules may import primitives, never the reverse, and every module reaches another by name. `field` and `perf` both import the kit.
+The source is in two tiers: `src/primitives` (what an engine builds on) and `src/editor` (what an editor needs on top: `forge_studio`, `forge_asset` and `forge_edit`). Editor modules may import primitives, never the reverse, and every module reaches another by name. `field` and `perf` both import the kit.
 
 Inside the kit, the new pieces are `forge.poly` (polynomials), `forge.Bezier` and `forge.BezierPatch` (Bézier curves and patches), `forge.sheet` and `forge.deform` (open surfaces and deformers).
 

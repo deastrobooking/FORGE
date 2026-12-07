@@ -10,6 +10,6 @@ What a game engine builds on. Everything here makes shapes, numbers or measureme
 
 Rules for this tier, on top of the kit's own ([../../docs/PLAN.md](../../docs/PLAN.md)):
 
-- Nothing here imports from `src/editor`.
+- Nothing here imports from `src/editor`. That is why the mesh type lives here (`mesh/Mesh.zig`): the bakers in this tier make it, and the editor tier above saves and edits the same one.
 - `forge_field` and `forge_perf` take the kit's vectors and mesh from `@import("forge")`, never by a path into its folders.
 - A new module gets its own folder with its root file inside, an entry in `build.zig`, and a line in `src/together.zig`.

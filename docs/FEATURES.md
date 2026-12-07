@@ -31,6 +31,11 @@ What the kit does today, the work that would make it stand out, in what order, a
 - Ports that snap pieces together; `fit` says why two do not.
 - Launch arithmetic for jumps, springs and cannons; `Network.reach` proves a level can be finished from its start.
 
+**Mesh editing and the model format (`forge_edit`, `forge_asset`)**
+- One mesh type for the whole kit (`forge.Mesh`): what rings, sheets and fields bake into is what the format saves and the editor edits.
+- `Model` and the HWMS file format: materials, submeshes, bounds, skin and cel pens, with every count, range and float checked on load.
+- `Editor`: picking, selection, soft transforms, sculpt and paint brushes, bone weights, a lattice, extrude, split, collapse and tearing off, each an undoable stroke. No window and no input; a game or the editor app supplies both.
+
 **Editor services (`forge_studio`)**
 - Bounded undo and redo with coalesced gestures, a readout for "UNDO 3" labels, and the Z / Shift+Z rule.
 - Knobs that drive several parameters, a smooth cage brush, mirror wording, an orbit camera with a rate per input device.
@@ -83,10 +88,12 @@ Cheap, no public change, and everything after depends on it.
 - Open question: whether the matrix type stays column-major to match Heavy Water's `Mat4`, or the adapter converts. The plan says the adapter converts; keep that.
 
 ### Phase E: asset format (slice 8)
+- Started 2026-12-07: `Mesh` and `Model` (HWMS) are in the kit and read Heavy Water's shipped files byte for byte. Heavy Water's cutover and the rest of the format remain ([PLAN.md](PLAN.md)).
 - `forge_asset`: mesh, skin, clips, materials, sockets, versioned, with a written spec and checks. **Done when:** Heavy Water imports its mesh format from the kit, and a NOVABOY test loads an HWMS file.
 - Why: this is what turns the kit into a product other people can use. It needs phases B and D first.
 
 ### Phase F: editing as operations (slice 9)
+- Started 2026-12-07: the mesh editor is in the kit with its tests. Heavy Water's cutover and `MeshOptimize` (after rigs) remain.
 - `forge_edit`: select, extrude, split, paint, optimise, each an undoable operation on a document. **Done when:** the editor app and Heavy Water's vertex tools call the same operations.
 
 ### Phase G: levels and interchange
