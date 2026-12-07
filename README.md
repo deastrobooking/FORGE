@@ -20,6 +20,9 @@ Forge was split out of NOVABOY on 2026-12-06 with its history; it lives at https
 | `src/mesh` | `fromRings`: any forged surface as vertex and index buffers with normals and UVs. |
 | `src/creature` | `Blueprint`: a whole creature as numbers and choices (body plan, head, horns, back, tail, wings, weapon, markings) with its measured height, reach and length. It draws nothing; a game writes one builder that reads it. |
 | `src/terrain` | `noise` (hash, value, fbm, ridged, warp), `shape` (island envelope, terraces, volcano cone, river and canyon trenches, flat sites), `Grid` (a baked height field with sampling and slope) and `biome` (pick a niche from a climate). |
+| `src/route` | `route.Track` (roads, grind rails, slides, loops and corkscrews, spiral ramps, with the frame and banking a rider needs), `route.Port` and `fit` (where pieces click together, and why they do not), `route.launch` (jump reach, crossing a gap, aiming a spring or cannon) and `route.Network` (can a rider get everywhere from the start, and where the dead ends are). |
+| `src/perf` | A third module, `forge_perf`: `bench` (the timing harness both games use: warm-up, repeats, best, median, worst and a budget, on the clock from the caller's `std.Io`), `Pool` (fixed slots with handles that go stale), `Grid` (a spatial hash for "what is near") and `batch` (eight-lane SIMD loops that give the plain loop's answers). |
+| `src/studio` | A second module, `forge_studio`, for editors: bounded undo and redo (`History`, `Snapshot`, the `Readout` a panel shows, the Z key rule), `Knob` (one slider driving several parameters), `brush` (a smooth pull on a control cage), `symmetry` (what the mirror toggle says) and `OrbitView` (the orbit camera of a 3D editor, one rate per input device). |
 
 Anything with `evaluate(t)` and `tangent(t)` is a curve, so a game can sweep along its own.
 
@@ -38,6 +41,8 @@ and import its module in `build.zig`:
 ```zig
 const forge = b.dependency("forge", .{ .target = target, .optimize = optimize }).module("forge");
 exe.root_module.addImport("forge", forge);
+// Editors that want undo, knobs or the orbit camera also take the second module:
+exe.root_module.addImport("forge_studio", b.dependency("forge", .{ .target = target, .optimize = optimize }).module("forge_studio"));
 ```
 
 Choose a ring capacity once, then make shapes:

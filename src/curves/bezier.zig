@@ -29,6 +29,11 @@ pub const Bezier3 = struct {
         return vec.scale(self.p1 - self.p0, 3.0 * u * u) + vec.scale(self.p2 - self.p1, 6.0 * u * t) + vec.scale(self.p3 - self.p2, 3.0 * t * t);
     }
 
+    /// How fast `derivative` is turning: the curve's second derivative, for its curvature.
+    pub fn second(self: Bezier3, t: f32) V3 {
+        return vec.scale(self.p2 - vec.scale(self.p1, 2) + self.p0, 6.0 * (1.0 - t)) + vec.scale(self.p3 - vec.scale(self.p2, 2) + self.p1, 6.0 * t);
+    }
+
     /// The way the curve is heading. Where a handle sits on its end point the slope is zero, and
     /// the chord stands in for it.
     pub fn tangent(self: Bezier3, t: f32) V3 {

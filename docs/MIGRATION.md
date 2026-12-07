@@ -19,6 +19,8 @@ Everything is reached from the one module, `@import("forge")`:
 | `Blueprint` (`creature`) | A whole creature as data, with `height()`, `reach()` and `length()` |
 | `terrain.noise`, `terrain.shape`, `terrain.Grid`, `terrain.biome` | `hash`, `value`, `fbm`, `ridged`, `warp`; `envelope`, `terrace`, `Cone`, `trench`, `shelf`, `disc`; a baked height field; `classify` a climate into a niche |
 
+The editor services are a second module, `@import("forge_studio")`: `History(Command, capacity)`, `Snapshot(T)`, `Readout`, `Step` (undo and redo, and the Z key rule), `Knob`, `brush.pullStations`, `symmetry.label` and `message`, and `OrbitView`. A game draws their buttons and routes input to them itself.
+
 Anything with `evaluate(t)` and `tangent(t)` is a curve, so `Tube.init` sweeps a game's own curves too.
 
 ## 2. What the game supplies
@@ -51,8 +53,8 @@ What each kind of tool can build on today:
 - **Creature generator.** Read a `Blueprint` and turn each choice into kit calls: `Body` for the torso, `Tube` for tail and neck, `wing.wing`, `horn.curl`, `limb.limb`. Its measurements give hit boxes and camera distances without drawing anything.
 - **Terrain editor.** Heights from `terrain.noise` and `terrain.shape`, baked into a `terrain.Grid` for sampling and slope, sorted into biomes with `terrain.biome.classify`. Heightmap files (HWMH) arrive in slice 1.
 - **Character modeller.** A spine as a `Bezier3` or `Path`, the torso as a `Body`, limbs as `Tube`s. Skeletons, IK and spring bones arrive in slice 4; until then they stay in the game.
-- **Level kit.** Rails and road centre lines as `Tube`s, props from `Body` and `superellipsoid`, scatter by `noise.fbm`, static geometry baked with `mesh.fromRings`. NOVABOY's construction pieces arrive in slice 5.
+- **Level kit.** Lay pieces as `route.Track`s and decks, snap each to the last one's open `route.Port`, check gaps with `route.launch.cross`, and prove the level connects with `route.Network.reach`. Rails and road centre lines as `Tube`s, props from `Body` and `superellipsoid`, scatter by `noise.fbm`, static geometry baked with `mesh.fromRings`. NOVABOY's construction pieces arrive in slice 5.
 
 ## 5. Not in the kit
 
-Signed-distance fields, marching cubes, a node graph and sculpt brushes belong to an editor that bakes meshes. When a game needs them they come in as a module of their own in this repository (as `forge_studio` will), not inside `forge`.
+Signed-distance fields, marching cubes, a node graph and sculpt brushes belong to an editor that bakes meshes. When a game needs them they come in as a module of their own in this repository (as `forge_studio` is), not inside `forge`.

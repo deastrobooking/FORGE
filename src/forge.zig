@@ -54,6 +54,23 @@ pub const terrain = struct {
     pub const biome = @import("terrain/biome.zig");
 };
 
+/// Routes: the pieces a level is made of and the arithmetic of getting along them. Tracks (roads,
+/// rails, slides, loops, corkscrews, spiral ramps) with the frame a rider needs; ports, where
+/// pieces click together and `fit` says why they do not; launches, for jumps, springs and cannons;
+/// and a network that says whether a rider can get everywhere from the start.
+pub const route = struct {
+    pub const track = @import("route/track.zig");
+    pub const Track = track.Track;
+    pub const port = @import("route/port.zig");
+    pub const Port = port.Port;
+    pub const fit = port.fit;
+    pub const launch = @import("route/launch.zig");
+    pub const Motion = launch.Motion;
+    pub const network = @import("route/network.zig");
+    pub const Network = network.Network;
+    pub const Piece = network.Piece;
+};
+
 /// Everything that fills rings, sized for one game: `max_rows` rings along a surface and
 /// `max_segments` points round each. A cel-shaded game that rebuilds its models every frame wants
 /// these small (NOVABOY uses 14 by 16); a game that bakes meshes once can ask for 64 by 32.
@@ -73,6 +90,8 @@ pub fn Kit(comptime max_rows: usize, comptime max_segments: usize) type {
 test {
     std.testing.refAllDecls(@This());
     std.testing.refAllDecls(terrain);
+    std.testing.refAllDecls(route);
+    _ = route.Network(8);
     _ = Kit(14, 16).Tube;
     _ = Kit(14, 16).Body;
 }
