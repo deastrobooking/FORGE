@@ -1,0 +1,58 @@
+# Moving a design tool onto Forge
+
+This guide is for moving a game's design tool (a creature generator, a terrain editor, a character modeller, a level kit) onto Forge, or into it. [PLAN.md](PLAN.md) says which tools move next and why; [../README.md](../README.md) is the source of truth for the layout and a worked example.
+
+## 1. What the kit gives you
+
+Everything is reached from the one module, `@import("forge")`:
+
+| Name | What it is |
+|---|---|
+| `V2`, `V3`, `Basis`, `vec` | Zig SIMD vectors; a Basis is three axes and an origin; `vec` has `dot`, `cross`, `length`, `unit`, `mix`, `scale`, `saturate`, `smoothstep`, `pi`, `tau` |
+| `Bezier3`, `Path`, `Spiral`, `Span`/`span`, `transport`/`Frame` | Curves: cubic Bezier (`line`, `through`), Catmull-Rom through points, spirals, a stretch of a longer curve, and the rotation-minimising frame that carries a section along a curve |
+| `sweep` (`Sweep`, `Sample`, `sweepRadius`) | One section along a curve: taper, swell, ribs, ridges, twist |
+| `loft` (`LoftProfile`, `loftAt`) | A body through several sections |
+| `Kit(rows, segments)` → `Tube`, `Body`, `Rings`, `superellipsoid` | The surfaces, sized once at compile time |
+| `superquadric`, `membrane` (`Membrane`, `Patch`, `patch`), `rings` | Superellipsoids, wing skins, the ring store |
+| `wing.wing`, `limb.limb`, `limb.muscled`, `tail.tailCurve`, `tail.tailSweep`, `horn.hornCurve`, `horn.curl`, `horn.hornSweep`, `feather.blade` | Anatomy: curves, joints and outlines, never drawing |
+| `mesh.fromRings` | Rings to vertex and index buffers with normals and UVs (takes an allocator) |
+| `Blueprint` (`creature`) | A whole creature as data, with `height()`, `reach()` and `length()` |
+| `terrain.noise`, `terrain.shape`, `terrain.Grid`, `terrain.biome` | `hash`, `value`, `fbm`, `ridged`, `warp`; `envelope`, `terrace`, `Cone`, `trench`, `shelf`, `disc`; a baked height field; `classify` a climate into a niche |
+
+Anything with `evaluate(t)` and `tangent(t)` is a curve, so `Tube.init` sweeps a game's own curves too.
+
+## 2. What the game supplies
+
+- **One adapter file.** It imports `forge`, picks the ring capacity, and converts conventions. NOVABOY's is `src/render/Forge.zig` (rings to cel-shaded quads); Heavy Water's is `src/creature/Forge.zig` (`Vec3` to `V3`, its +Z facing to a Basis).
+- **The renderer.** Walk `Rings` and emit quads, or bake them with `mesh.fromRings`.
+- **The data-to-draw step.** A `Blueprint` or `Sweep` is numbers; the game reads it, calls the kit, and draws what comes back.
+- **The build wiring.** A path dependency on the sibling checkout (see the README, "Using it in a game"), the import in every module that needs it, and the kit's tests added to the game's test step:
+
+```zig
+const forge = b.dependency("forge", .{ .target = target, .optimize = optimize }).module("forge");
+const forge_tests = b.addTest(.{ .root_module = forge });
+test_step.dependOn(&b.addRunArtifact(forge_tests).step);
+```
+
+## 3. Conventions
+
+- A `Basis` has x forward, y up, z to the right. Lengths given to anatomy are in the basis's units, so a scaled basis scales the part. Mirror a part by negating the basis's z.
+- Sweep radii are in the units of the curve's points.
+- `Rings` are fixed-size arrays sized by `Kit`; nothing allocates while a surface is made.
+- Data types (`Blueprint`, `Sweep`, `LoftProfile`) carry no rendering state.
+- A game whose axes differ converts in its adapter, never in the kit. Heavy Water faces +Z with its left at +X, so its `facing(origin, forward)` sets x to the facing and z to `cross(forward, up)`, which is -X.
+
+## 4. Moving a tool
+
+Using the kit from a game is section 2. Moving a tool *into* the kit is the recipe in [PLAN.md](PLAN.md#how-a-move-is-done): copy it in, strip game imports (including `enum_compat`), convert its maths to `V3`, keep its tests, leave the game's old file as a re-export, run the kit's tests on both compilers and both games' tests.
+
+What each kind of tool can build on today:
+
+- **Creature generator.** Read a `Blueprint` and turn each choice into kit calls: `Body` for the torso, `Tube` for tail and neck, `wing.wing`, `horn.curl`, `limb.limb`. Its measurements give hit boxes and camera distances without drawing anything.
+- **Terrain editor.** Heights from `terrain.noise` and `terrain.shape`, baked into a `terrain.Grid` for sampling and slope, sorted into biomes with `terrain.biome.classify`. Heightmap files (HWMH) arrive in slice 1.
+- **Character modeller.** A spine as a `Bezier3` or `Path`, the torso as a `Body`, limbs as `Tube`s. Skeletons, IK and spring bones arrive in slice 4; until then they stay in the game.
+- **Level kit.** Rails and road centre lines as `Tube`s, props from `Body` and `superellipsoid`, scatter by `noise.fbm`, static geometry baked with `mesh.fromRings`. NOVABOY's construction pieces arrive in slice 5.
+
+## 5. Not in the kit
+
+Signed-distance fields, marching cubes, a node graph and sculpt brushes belong to an editor that bakes meshes. When a game needs them they come in as a module of their own in this repository (as `forge_studio` will), not inside `forge`.

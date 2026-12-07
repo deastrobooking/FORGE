@@ -1,8 +1,13 @@
 # Forge
 
-A procedural modelling kit in plain Zig. It shapes creatures (and anything else with a centre line and a cross-section) out of curves, sweeps and lofts. It has no engine, no allocator in its drawing path, and no dependency but `std`, so any game can take this folder as it stands.
+A procedural modelling kit in plain Zig, and the home of the design tools shared by the games of one series. It shapes creatures (and anything else with a centre line and a cross-section) out of curves, sweeps and lofts, and land out of noise and shapes. It has no engine, no allocator in its drawing path, and no dependency but `std`.
 
-NOVABOY's pets are its first user, and Dawn Isle is the second: its land is `terrain` and its 67 creatures are `Blueprint`s. The designs it grew from are [docs/feature/Monster_designer.md](../docs/feature/Monster_designer.md) and [docs/feature/nature_forge.md](../docs/feature/nature_forge.md).
+Two games take it as a package:
+
+- **NOVABOY** (`../NOVABOY`). Its pets are drawn through the kit, and Dawn Isle's land is `terrain` and its 67 creatures are `Blueprint`s. The designs the kit grew from are NOVABOY's `docs/feature/Monster_designer.md` and `docs/feature/nature_forge.md`.
+- **Heavy Water 3** (`../Heavy-Water-3`). It imports the kit through `src/creature/Forge.zig`, which maps its `Vec3` and axes onto the kit's.
+
+Forge was split out of NOVABOY on 2026-12-06 with its history. What moves in next, and the rules that keep it shareable, are in [docs/PLAN.md](docs/PLAN.md). Moving a game's tool onto the kit: [docs/MIGRATION.md](docs/MIGRATION.md). Rules for anyone (or any agent) editing it: [AGENTS.md](AGENTS.md).
 
 ## What is in it
 
@@ -20,10 +25,18 @@ Anything with `evaluate(t)` and `tangent(t)` is a curve, so a game can sweep alo
 
 ## Using it in a game
 
-Add the module in `build.zig`:
+Check this repository out beside the game, then name it in the game's `build.zig.zon`:
 
 ```zig
-const forge = b.createModule(.{ .root_source_file = b.path("forge/src/forge.zig"), .target = target, .optimize = optimize });
+.dependencies = .{
+    .forge = .{ .path = "../forge" },
+},
+```
+
+and import its module in `build.zig`:
+
+```zig
+const forge = b.dependency("forge", .{ .target = target, .optimize = optimize }).module("forge");
 exe.root_module.addImport("forge", forge);
 ```
 
@@ -47,7 +60,7 @@ const tail = Kit.Tube.init(forge.tail.tailCurve(rump, .{ .length = 1.2 }), forge
 
 `torso.rings` and `tail.rings` hold positions and outward normals, row by row. Draw them two ways:
 
-- **Immediate mode.** Walk the rings and emit quads with your own shading. NOVABOY does this in [src/render/Forge.zig](../src/render/Forge.zig), about 150 lines that are the whole of its side of the kit.
+- **Immediate mode.** Walk the rings and emit quads with your own shading. NOVABOY does this in its `src/render/Forge.zig`, under 200 lines that are the whole of its side of the kit.
 - **Baked meshes.** `forge.mesh.fromRings(allocator, torso.rings)` returns vertices and indices for a GPU buffer.
 
 Land and creatures as data:
@@ -76,11 +89,12 @@ A `Tube` and a `Body` keep their frames, so `at(t, theta)` gives a point on the 
 ## Tests
 
 ```
-zig build test          # in this folder
+python3 tools/zig.py build test                   # the pinned compiler (0.16.0-dev.3142)
+FORGE_ZIG=0.17.0 python3 tools/zig.py build test  # the next one: the kit must build on both
 ```
 
-NOVABOY's own `build test` runs them too.
+`tools/zig.py` borrows the compiler from a sibling game's `.tools/` (Heavy Water 3, then NOVABOY) and downloads the pinned one if neither has it. Each game's own test run includes the kit's tests too.
 
 ## Not here yet
 
-The feature doc also describes signed-distance fields, marching cubes, a node graph, skeletons with skin weights and sculpt brushes. Those belong to an editor that bakes meshes, and nothing in the kit needs them yet.
+Heightmap files, editor services (undo, knobs, brushes, mirror, orbit view), plant growth, skeletons with IK and construction pieces are on their way from the two games, in the order [docs/PLAN.md](docs/PLAN.md) gives. Signed-distance fields, marching cubes, a node graph and sculpt brushes belong to an editor that bakes meshes; they would come in as a module of their own.
