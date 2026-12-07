@@ -29,8 +29,18 @@ pub fn Grid(comptime capacity: u32, comptime buckets: u32) type {
             self.len = 0;
         }
 
+        /// A cell index, clamped to the i32 range so a huge coordinate cannot overflow the cast.
+        fn cellIndex(v: f32, cell: f32) i32 {
+            const f = @floor(v / cell);
+            return @intFromFloat(std.math.clamp(f, -2147483520.0, 2147483520.0));
+        }
+
         fn cellOf(self: *const Self, p: V2) [2]i32 {
-            return .{ @intFromFloat(@floor(p[0] / self.cell)), @intFromFloat(@floor(p[1] / self.cell)) };
+            return .{ cellIndex(p[0], self.cell), cellIndex(p[1], self.cell) };
+        }
+
+        fn finite(p: V2) bool {
+            return std.math.isFinite(p[0]) and std.math.isFinite(p[1]);
         }
 
         fn bucket(c: [2]i32) u32 {
@@ -39,9 +49,9 @@ pub fn Grid(comptime capacity: u32, comptime buckets: u32) type {
             return (x *% 73856093 ^ z *% 19349663) % buckets;
         }
 
-        /// Adds a point under the caller's id; false when the grid is full.
+        /// Adds a point under the caller's id; false when the grid is full or the point is not finite.
         pub fn insert(self: *Self, id: u32, p: V2) bool {
-            if (self.len == capacity) return false;
+            if (self.len == capacity or !finite(p)) return false;
             const i = self.len;
             const c = self.cellOf(p);
             const b = bucket(c);
@@ -57,6 +67,7 @@ pub fn Grid(comptime capacity: u32, comptime buckets: u32) type {
         /// Writes the ids of the points within `radius` of `center` into `out`, and returns how
         /// many there are (more than `out.len` when `out` was too small to hold them all).
         pub fn query(self: *const Self, center: V2, radius: f32, out: []u32) usize {
+            if (!finite(center) or !std.math.isFinite(radius) or radius < 0) return 0;
             const lo = self.cellOf(center - @as(V2, @splat(radius)));
             const hi = self.cellOf(center + @as(V2, @splat(radius)));
             const r2 = radius * radius;
@@ -109,6 +120,15 @@ test "grid: a query finds exactly the points within its radius, across cells and
             try t.expect(vec.dot(d, d) <= radius * radius);
         }
     };
+    // Non-finite input is refused, not cast: NaN and infinity must not reach the integer conversion.
+    try t.expect(!grid.insert(999, .{ std.math.nan(f32), 0 }));
+    try t.expect(!grid.insert(999, .{ std.math.inf(f32), 0 }));
+    try t.expectEqual(@as(u32, 200), grid.len);
+    var none_found: [4]u32 = undefined;
+    try t.expectEqual(@as(usize, 0), grid.query(.{ std.math.nan(f32), 0 }, 5, &none_found));
+    // A huge but finite coordinate clamps to an edge cell instead of overflowing.
+    try t.expect(grid.insert(1000, .{ 1e30, -1e30 }));
+    try t.expectEqual(@as(usize, 1), grid.query(.{ 1e30, -1e30 }, 1, &none_found));
     var small: [1]u32 = undefined;
     try t.expect(grid.query(.{ 0, 0 }, 25, &small) > 1); // counts past a full buffer
     grid.clear();

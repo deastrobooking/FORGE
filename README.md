@@ -2,6 +2,19 @@
 
 A procedural modelling kit in plain Zig, and the home of the design tools shared by the games of one series. It shapes creatures (and anything else with a centre line and a cross-section) out of curves, sweeps and lofts, and land out of noise and shapes. It has no engine, no allocator in its drawing path, and no dependency but `std`.
 
+## At a glance
+
+- **Curves into creatures.** Sweeps, lofts and superquadrics follow any curve with a frame that does not twist, so a tail, a horn or a torso comes out clean on a bend.
+- **Anatomy as data.** Wings, limbs, tails, horns and feathers return curves and outlines. A `Blueprint` describes a whole creature in numbers, with its height and reach measured before anything is drawn.
+- **Land from noise and shape.** Islands, terraces, volcanoes, rivers and biomes from one seed, baked into a height field a game can sample.
+- **Levels that connect.** Track pieces snap at open ports, and a reachability check proves a level can be finished.
+- **Editors that behave alike.** Undo and redo, knobs, brushes and an orbit camera that every design tool can share.
+- **Fast and bounded.** No allocator on any drawing path, capacities fixed at compile time, `std` only, and a benchmark harness that times the same way in every game.
+
+The full list, the order of the work that comes next, and what each step must prove before it counts as done are in [docs/FEATURES.md](docs/FEATURES.md).
+
+**Status:** the kit's tests pass on Zig 0.16.0-dev and 0.17.0. Heavy Water 3 imports it; NOVABOY's cutover to the shared copy is still to come ([docs/PLAN.md](docs/PLAN.md), slice 0).
+
 Two games take it as a package:
 
 - **NOVABOY** (`../NOVABOY`). Its pets are drawn through the kit, and Dawn Isle's land is `terrain` and its 67 creatures are `Blueprint`s. The designs the kit grew from are NOVABOY's `docs/feature/Monster_designer.md` and `docs/feature/nature_forge.md`.
@@ -102,7 +115,7 @@ FORGE_ZIG=0.17.0 python3 tools/zig.py build test  # the next one: the kit must b
 
 ## Not here yet
 
-Heightmap files, editor services (undo, knobs, brushes, mirror, orbit view), plant growth, skeletons with IK and construction pieces are on their way from the two games, in the order [docs/PLAN.md](docs/PLAN.md) gives. Signed-distance fields, marching cubes, a node graph and sculpt brushes belong to an editor that bakes meshes; they would come in as a module of their own.
+Heightmap files, editor services (undo, knobs, brushes, mirror, orbit view), plant growth, skeletons with IK and construction pieces are on their way from the two games, in the order [docs/PLAN.md](docs/PLAN.md) gives. Solids as fields (`forge_field`: signed fields, boolean and smooth combinations, surface-nets baking) are in the working tree and not yet committed. A node graph and sculpt brushes still belong to an editor that bakes meshes. Module-by-module notes, with status and open questions, are in [docs/MODULES.md](docs/MODULES.md).
 
 ## License
 
