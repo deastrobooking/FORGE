@@ -20,6 +20,9 @@ pub const Error = error{ OutOfMemory, InvalidMesh, EmptySelection };
 /// painting one copy moves or paints them all and the surface does not crack open.
 pub const weld_cell: f32 = 1e-4;
 pub const max_history = 64;
+/// Welded copies whose unit normals agree at least this much (about 25 degrees) are one smooth
+/// surface and share a normal when it is rebuilt; copies further apart are a hard edge.
+pub const smooth_weld: f32 = 0.9;
 
 /// Connectivity derived once from the indexed triangle list. Groups are welded copies; neighbours
 /// and incident triangles are per vertex. Topology changes (extract, separate) only degenerate
@@ -1185,12 +1188,28 @@ pub const Editor = struct {
         var around: std.AutoArrayHashMapUnmanaged(u32, void) = .empty;
         defer around.deinit(self.allocator);
         const indices = self.model.mesh.indices;
-        for (moved) |v| for (self.topology.group(v)) |m| for (self.topology.trianglesOf(m)) |t| for (indices[t * 3 ..][0..3]) |corner| {
-            try around.put(self.allocator, corner, {});
+        // Every corner of every triangle a moved vertex (or a welded copy of it) touches, and
+        // those corners' own welded copies, since copies that face alike share a normal.
+        for (moved) |v| for (self.topology.group(v)) |m| for (self.topology.trianglesOf(m)) |t| for (indices[t * 3 ..][0..3]) |corner| for (self.topology.group(corner)) |copy| {
+            try around.put(self.allocator, copy, {});
         };
-        for (around.keys()) |v| {
+        // Work every normal out from the normals as they stand, then write them, so the result
+        // does not depend on the order the vertices come in.
+        const fresh = try self.allocator.alloc(V, around.count());
+        defer self.allocator.free(fresh);
+        for (around.keys(), fresh) |v, *out| {
+            const facing = self.vertices()[v].normal;
             var n: V = .{ 0, 0, 0 };
-            for (self.topology.trianglesOf(v)) |t| n = add(n, faceNormal(self.model.mesh, t));
+            for (self.topology.group(v)) |m| {
+                // A welded copy that faces another way is the far side of a hard edge (a box's
+                // corner): it keeps its own normal. One that faces alike is a seam in a smooth
+                // skin (where a texture wraps, or a pole), and the two must stay alike.
+                if (m != v and dot(self.vertices()[m].normal, facing) < smooth_weld) continue;
+                for (self.topology.trianglesOf(m)) |t| n = add(n, faceNormal(self.model.mesh, t));
+            }
+            out.* = n;
+        }
+        for (around.keys(), fresh) |v, n| {
             if (dot(n, n) < 1e-20) continue;
             try self.touch(v);
             self.vertices()[v].normal = normalize(n);
@@ -2509,4 +2528,44 @@ test "lattice: pulling the top control points stretches the top, leaves the base
     try std.testing.expectEqual(@as(usize, 49), ed.lattice.?.ids.len);
     ed.latticeEnd();
     try ed.end();
+}
+
+test "mesh edit: welded copies that face alike keep one normal through a sculpt, and a hard edge stays hard" {
+    const allocator = std.testing.allocator;
+    // An orb's seam (where its unwrap meets itself) runs down +x: column 0 and column 16 share places.
+    var orb = try Model.fromMesh(allocator, try Mesh.orb(allocator), .{});
+    defer orb.deinit(allocator);
+    var editor = try Editor.init(allocator, &orb);
+    defer editor.deinit();
+    editor.begin();
+    for (0..3) |_| try editor.dab(.inflate, .{ .center = .{ 0.5, 0.1, 0.05 }, .radius = 0.3, .strength = 0.4 });
+    try editor.end();
+    var checked: usize = 0;
+    for (orb.mesh.vertices, 0..) |v, i| for (editor.topology.group(@intCast(i))) |m| {
+        if (m == i) continue;
+        // Every pair of copies still sits together and still faces the same way.
+        for (v.position, orb.mesh.vertices[m].position) |a, b| try std.testing.expectApproxEqAbs(a, b, 1e-6);
+        for (v.normal, orb.mesh.vertices[m].normal) |a, b| try std.testing.expectApproxEqAbs(a, b, 1e-5);
+        checked += 1;
+    };
+    try std.testing.expect(checked > 30);
+    // And the swelling really crossed the seam: the point on it at the equator moved out.
+    try std.testing.expect(orb.mesh.vertices[5 * 17].position[0] > 0.55);
+
+    // A cube's corner is three copies facing three ways. Pulling it keeps three normals.
+    var cube = try Model.fromMesh(allocator, try Mesh.block(allocator), .{});
+    defer cube.deinit(allocator);
+    var box = try Editor.init(allocator, &cube);
+    defer box.deinit();
+    box.selectSphere(.{ 0.5, 0.5, 0.5 }, 0.01, true);
+    try std.testing.expectEqual(@as(usize, 3), box.selectedCount());
+    try box.prepareSoft(0);
+    box.begin();
+    try box.move(.{ 0.2, 0.2, 0.2 });
+    try box.end();
+    var it = box.selection.iterator(.{});
+    var normals: [3]V = undefined;
+    var n: usize = 0;
+    while (it.next()) |i| : (n += 1) normals[n] = cube.mesh.vertices[i].normal;
+    for (0..3) |a| for (a + 1..3) |b| try std.testing.expect(dot(normals[a], normals[b]) < 0.7);
 }

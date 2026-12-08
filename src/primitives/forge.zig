@@ -89,7 +89,7 @@ pub const route = struct {
 
 /// Everything that fills rings, sized for one game: `max_rows` rings along a surface and
 /// `max_segments` points round each. A cel-shaded game that rebuilds its models every frame wants
-/// these small (NOVABOY uses 14 by 16); a game that bakes meshes once can ask for 64 by 32.
+/// these small (14 by 16 is enough for a creature); a game that bakes meshes once can ask for 64 by 32.
 pub fn Kit(comptime max_rows: usize, comptime max_segments: usize) type {
     return struct {
         pub const Rings = rings.Rings(max_rows, max_segments);

@@ -190,3 +190,60 @@ test "snapshots with one gesture merge into one step and unmarked ones never do"
     try t.expectEqual(@as(f32, 0), history.items[0].before);
     try t.expectEqual(@as(f32, 2), history.items[0].after);
 }
+
+test "history: thousands of random edits, undos and redos keep the document and the history in step" {
+    const t = std.testing;
+    var history: History(TestCommand, 8) = .{};
+    var prng: std.Random.DefaultPrng = .init(0xf0e9e);
+    const random = prng.random();
+    // The document is one number; an edit sets it, and remembers what it was.
+    var value: f32 = 0;
+    var gesture: u32 = 1;
+    var undone: usize = 0;
+    var merged: usize = 0;
+
+    for (0..5000) |round| {
+        switch (random.uintLessThan(u8, 5)) {
+            0, 1 => {
+                // Half the edits carry on the last gesture (a drag still in progress).
+                if (random.boolean()) gesture += 1;
+                const before = history.cursor;
+                const next: f32 = @floatFromInt(round + 1);
+                history.push(.{ .gesture = gesture, .before = value, .after = next });
+                value = next;
+                if (history.cursor == before and before != 0 and before != 8) merged += 1;
+                // A new edit leaves nothing to redo, and undoing it gives its own result back.
+                try t.expect(history.redo() == null);
+                try t.expectEqual(value, history.items[history.cursor - 1].after);
+            },
+            2, 3 => if (history.undo()) |command| {
+                // The step being reversed is the one that made the document what it is.
+                try t.expectEqual(value, command.after);
+                value = command.before;
+                undone += 1;
+                gesture += 1;
+            } else try t.expectEqual(@as(usize, 0), history.cursor),
+            else => if (history.redo()) |command| {
+                try t.expectEqual(value, command.before);
+                value = command.after;
+            } else try t.expectEqual(history.len, history.cursor),
+        }
+        try t.expect(history.cursor <= history.len and history.len <= 8);
+        const readout = history.readout();
+        try t.expectEqual(history.cursor, readout.steps(.undo));
+        try t.expectEqual(history.len - history.cursor, readout.steps(.redo));
+    }
+    try t.expect(undone > 500 and merged > 100);
+
+    // All the way back and all the way forward lands on the same document.
+    const here = value;
+    var back: usize = 0;
+    while (history.undo()) |command| : (back += 1) value = command.before;
+    var forward: usize = 0;
+    while (history.redo()) |command| : (forward += 1) {
+        try t.expectEqual(value, command.before);
+        value = command.after;
+    }
+    try t.expect(forward >= back);
+    try t.expectEqual(here, value);
+}

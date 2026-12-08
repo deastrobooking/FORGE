@@ -65,13 +65,26 @@ pub fn Grid(comptime capacity: u32, comptime buckets: u32) type {
         }
 
         /// Writes the ids of the points within `radius` of `center` into `out`, and returns how
-        /// many there are (more than `out.len` when `out` was too small to hold them all).
+        /// many there are (more than `out.len` when `out` was too small to hold them all). The
+        /// order is not promised. A circle that covers more cells than the grid holds points is
+        /// answered by walking the points, so no radius, however large, costs more than that.
         pub fn query(self: *const Self, center: V2, radius: f32, out: []u32) usize {
             if (!finite(center) or !std.math.isFinite(radius) or radius < 0) return 0;
             const lo = self.cellOf(center - @as(V2, @splat(radius)));
             const hi = self.cellOf(center + @as(V2, @splat(radius)));
             const r2 = radius * radius;
             var found: usize = 0;
+            const wide = @as(i64, hi[0]) - lo[0] + 1;
+            const deep = @as(i64, hi[1]) - lo[1] + 1;
+            if (wide > self.len or deep > self.len or wide * deep > self.len) {
+                for (self.points[0..self.len], self.ids[0..self.len]) |p, id| {
+                    const d = p - center;
+                    if (vec.dot(d, d) > r2) continue;
+                    if (found < out.len) out[found] = id;
+                    found += 1;
+                }
+                return found;
+            }
             var cz = lo[1];
             while (cz <= hi[1]) : (cz += 1) {
                 var cx = lo[0];
@@ -131,7 +144,75 @@ test "grid: a query finds exactly the points within its radius, across cells and
     try t.expectEqual(@as(usize, 1), grid.query(.{ 1e30, -1e30 }, 1, &none_found));
     var small: [1]u32 = undefined;
     try t.expect(grid.query(.{ 0, 0 }, 25, &small) > 1); // counts past a full buffer
+    // A radius of any size is answered at once, from the points: the 200 near the origin and
+    // not the far one. (Walking the cells such a circle covers would never finish.)
+    try t.expectEqual(@as(usize, 200), grid.query(.{ 0, 0 }, 1e6, &small));
+    try t.expectEqual(@as(usize, 200), grid.query(.{ 0, 0 }, 1e18, &small));
+    // And a small circle is still answered from its cells: the same ids either way.
+    var by_cells: [256]u32 = undefined;
+    var by_points: [256]u32 = undefined;
+    const near_count = grid.query(.{ 5, 5 }, 6, &by_cells);
+    var brute: usize = 0;
+    for (points, 0..) |p, i| {
+        const d = p - V2{ 5, 5 };
+        if (vec.dot(d, d) <= 36) {
+            by_points[brute] = @intCast(i);
+            brute += 1;
+        }
+    }
+    try t.expectEqual(brute, near_count);
+    std.mem.sort(u32, by_cells[0..near_count], {}, std.sort.asc(u32));
+    try t.expectEqualSlices(u32, by_points[0..brute], by_cells[0..near_count]);
     grid.clear();
     var out: [4]u32 = undefined;
     try t.expectEqual(@as(usize, 0), grid.query(.{ 0, 0 }, 100, &out));
+}
+
+test "grid: random fills and queries of every size agree with checking each point" {
+    const t = std.testing;
+    var grid: Grid(64, 5) = .init(2);
+    var prng: std.Random.DefaultPrng = .init(0x96d);
+    const random = prng.random();
+    var points: [64]V2 = undefined;
+    var from_grid: [64]u32 = undefined;
+    var by_hand: [64]u32 = undefined;
+    var from_cells: usize = 0;
+    var from_points: usize = 0;
+
+    for (0..300) |_| {
+        grid.clear();
+        const count = random.uintLessThan(u32, 80);
+        var held: u32 = 0;
+        for (0..count) |_| {
+            const p: V2 = .{ (random.float(f32) - 0.5) * 60, (random.float(f32) - 0.5) * 60 };
+            // The sixty-fifth point is refused and the grid is as it was.
+            try t.expectEqual(held < 64, grid.insert(held, p));
+            if (held < 64) {
+                points[held] = p;
+                held += 1;
+            }
+        }
+        try t.expectEqual(held, grid.len);
+        for (0..8) |_| {
+            const center: V2 = .{ (random.float(f32) - 0.5) * 80, (random.float(f32) - 0.5) * 80 };
+            // From a hand's width to far past the whole field.
+            const radius = std.math.pow(f32, 10, random.float(f32) * 7 - 2);
+            const found = grid.query(center, radius, &from_grid);
+            var expected: usize = 0;
+            for (points[0..held], 0..) |p, id| {
+                const d = p - center;
+                if (vec.dot(d, d) <= radius * radius) {
+                    by_hand[expected] = @intCast(id);
+                    expected += 1;
+                }
+            }
+            try t.expectEqual(expected, found);
+            std.mem.sort(u32, from_grid[0..found], {}, std.sort.asc(u32));
+            try t.expectEqualSlices(u32, by_hand[0..expected], from_grid[0..found]);
+            // Both ways of answering were exercised: by cells, and by points when the circle is wide.
+            const cells = (2 * radius / grid.cell + 1) * (2 * radius / grid.cell + 1);
+            if (cells > @as(f32, @floatFromInt(held)) * 2) from_points += 1 else if (cells * 2 < @as(f32, @floatFromInt(held))) from_cells += 1;
+        }
+    }
+    try t.expect(from_cells > 100 and from_points > 100);
 }

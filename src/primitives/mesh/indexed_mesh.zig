@@ -1,6 +1,7 @@
 //! Baking forged surfaces into meshes, for a game whose renderer wants vertex and index buffers
 //! instead of drawing rings itself. `fromRings` turns any forged volume into a `Mesh`, with normals
-//! and a UV unwrap (round the surface is U, along it is V). The seam's vertices are doubled so a
+//! and a UV unwrap (round the surface is U, along it is V). Its triangles are wound to face the
+//! way the rings' normals do, whichever way round a generator ran its rings. The seam's vertices are doubled so a
 //! texture wraps without smearing. `fromSheet` does the same for an open panel, whose U and V are
 //! its own. The mesh is the kit's one mesh type (`Mesh.zig`), so what is baked here can be saved by
 //! `forge_asset` and edited by `forge_edit` as it is; its vertices start white.
@@ -38,6 +39,23 @@ pub fn fromRings(allocator: std.mem.Allocator, rings: anytype) !Mesh {
             indices[cursor..][0..6].* = .{ a, b, c, b, d, c };
             cursor += 6;
         }
+    }
+    // Generators do not agree on which way round a ring runs (a sweep and a superellipsoid run
+    // opposite ways), and the contract only promises outward normals. So wind by those: if the
+    // triangles as laid face against the normals on the whole, turn every one.
+    var agreement: f32 = 0;
+    var t: usize = 0;
+    while (t < indices.len) : (t += 3) {
+        const p: vec.V3 = vertices[indices[t]].position;
+        const q: vec.V3 = vertices[indices[t + 1]].position;
+        const r: vec.V3 = vertices[indices[t + 2]].position;
+        var stored: vec.V3 = @splat(0);
+        for (indices[t..][0..3]) |index| stored += vertices[index].normal;
+        agreement += vec.dot(vec.cross(q - p, r - p), stored);
+    }
+    if (agreement < 0) {
+        t = 0;
+        while (t < indices.len) : (t += 3) std.mem.swap(u32, &indices[t + 1], &indices[t + 2]);
     }
     return .{ .vertices = vertices, .indices = indices };
 }
@@ -125,4 +143,30 @@ test "indexed mesh: a swept tube becomes vertices and triangles that face outwar
         try std.testing.expect(vec.dot(face, out) > 0);
     }
     try std.testing.expectError(error.InvalidResolution, fromRings(allocator, sweep.Tube(32, 32).Rings{}));
+}
+
+test "indexed mesh: a superellipsoid faces outward too, as it is and mirrored" {
+    const superquadric = @import("../surfaces/superquadric.zig");
+    const R = @import("../surfaces/rings.zig").Rings(16, 16);
+    const allocator = std.testing.allocator;
+    // Its rings run round the other way from a sweep's, and a mirrored basis turns them again.
+    for ([_]vec.Basis{ .{}, .{ .z = .{ 0, 0, -1 }, .o = .{ 3, 1, 0 } } }) |basis| {
+        const mesh = try fromRings(allocator, superquadric.rings(R, basis, .{ 1, 0.6, 0.8 }, 0.7, 1.2, 9, 12));
+        defer mesh.deinit(allocator);
+        var facing_out: usize = 0;
+        var facing_in: usize = 0;
+        var i: usize = 0;
+        while (i < mesh.indices.len) : (i += 3) {
+            const a: vec.V3 = mesh.vertices[mesh.indices[i]].position;
+            const b: vec.V3 = mesh.vertices[mesh.indices[i + 1]].position;
+            const c: vec.V3 = mesh.vertices[mesh.indices[i + 2]].position;
+            const face = vec.cross(b - a, c - a);
+            // A sliver at a pole (its points a rounding error apart) has no area and no side.
+            if (vec.dot(face, face) < 1e-9) continue;
+            // Outward from the middle of a convex solid is away from its centre.
+            if (vec.dot(face, (a + b + c) / @as(vec.V3, @splat(3)) - basis.o) > 0) facing_out += 1 else facing_in += 1;
+        }
+        try std.testing.expect(facing_out > 150);
+        try std.testing.expectEqual(@as(usize, 0), facing_in);
+    }
 }

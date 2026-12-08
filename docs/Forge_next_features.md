@@ -4,6 +4,8 @@ Written for: the owner and the engineers in NOVABOY, Heavy Water 3 and the Fable
 
 This is the research behind the next features. It names what the best tools in each area do, what Forge already has, and the feature each gap suggests. It is a sibling of [FEATURES.md](FEATURES.md) (what exists and the phase plan) and [MODULES.md](MODULES.md) (the modules as they are now). Where the research came up thin, the document says so.
 
+**Since this was written (2026-12-07):** the model format and the mesh editor are in the kit (`forge_asset`, `forge_edit`, slices 8 and 9), and F2 has a first form as `forge_recipe`: steps that place whole parts and edit them, with named numbers a caller overrides. Question 1 of section 6 is answered by that: recipes are in the kit, and a node graph over them stays with the editor app. Steps for curves, sweeps and lofts, and F1 and F3 to F9, are still open. [PLAN.md](PLAN.md) has the current state.
+
 ## 1. What the best tools do
 
 **Procedural modelling (Houdini, Blender Geometry Nodes).** Both build geometry as a graph of nodes. In Houdini the wires carry geometry, and every point, primitive and vertex carries named attributes that later nodes read and write. Developers in forums repeatedly describe attributes as the thing that makes the system bearable: a value follows the geometry through every operation. Blender's Geometry Nodes add simulation and repeat zones in recent versions. Sources: [Blender devtalk, Geometry Nodes](https://devtalk.blender.org/t/geometry-nodes/16108/1484), [Houdini vs Blender comparison, Tripo](https://www.tripo3d.ai/blog/houdini-vs-blender), [SideFX SOP documentation](https://www.sidefx.com/docs/houdini/nodes/sop/).

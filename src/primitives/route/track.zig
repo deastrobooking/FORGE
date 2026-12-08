@@ -6,9 +6,6 @@
 //! Axes are the kit's: y up, and a rider heading along +X has its right at +Z. `ahead` vectors on
 //! the ground are `V2`s of (x, z). A track is geometry only; what it looks like, what is on it and
 //! what follows it are the game's records, which hold a track.
-//!
-//! The shapes came from NOVABOY's course pieces, where they carry its expressways, loops and
-//! spiral ramps.
 const std = @import("std");
 const vec = @import("../math/vector.zig");
 const Bezier3 = @import("../curves/bezier.zig").Bezier3;

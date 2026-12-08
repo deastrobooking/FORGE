@@ -2,7 +2,7 @@
 
 Written for: engineers in the games and the Fable prototype session who need to know what each module does, what it is for, and what is still open.
 
-**Status (2026-12-07):** everything below is committed; the polynomial, patch, sheet, deformer and field modules are slice 10 in [PLAN.md](PLAN.md). `zig build test` passes on 0.16.0-dev and 0.17.0. No game uses the slice 10 modules yet, so their public names can still change without a rename in the games.
+**Status (2026-12-07):** everything below is committed. The polynomial, patch, sheet, deformer and field modules are slice 10 in [PLAN.md](PLAN.md); the mesh, the model format and the mesh editor are slices 8 and 9; the native tool is slice 11. `zig build test` passes on 0.16.0-dev and 0.17.0. No game uses the modules of slices 8 to 11 yet, so their public names can still change without a rename in the games.
 
 ## Map
 
@@ -71,6 +71,15 @@ Only `bake` takes an allocator. Do not call it per frame.
 - `superellipsoid` at many points, for sampling a solid at every grid corner, the hot loop of baking.
 - Each has a plain-loop answer it must match; the perf tests compare them.
 
+## Mesh, model and mesh editor (`src/primitives/mesh/Mesh.zig`, `src/editor/asset/Model.zig`, `src/editor/edit/mesh_edit.zig`)
+
+- `Mesh`: vertices (position, normal, UV, colour; 44 bytes, fixed layout) and `u32` indices. The file is the type. **Winding:** a triangle's corners run counter-clockwise seen from outside, and everything the kit makes follows it: the nine stock solids, `fromRings` (which winds by the rings' normals), `fromSheet` and `forge_field.bake`. The editor relies on it when it rebuilds normals.
+- `Model`: a mesh cut into submeshes, each with a material, plus bounds, an optional skin (four weighted bones a vertex) and an optional cel pen a vertex. `encode` and `decode` are the HWMS format; versions 1 to 5 load, and what is written is 3, 4 or 5 by what the model carries. `decode` checks every count, index and float before it returns.
+- `Editor`: works in place on a model it does not own. A stroke (`begin` to `end`) is one undo step; face operations (extrude, delete, split, collapse) are steps of their own and must not sit inside a stroke. Vertices at the same place are a welded group and move together.
+- **Normals after an edit:** rebuilt from the triangles round each vertex. Welded copies that face alike (`smooth_weld`, about 25 degrees) share one normal, so a seam in a smooth skin stays invisible; copies that face apart are a hard edge and keep their own.
+- **Bounds:** editing does not refresh a model's stored bounds, so sizes taken from them hold steady through a session. Call `model.computeBounds()` before saving.
+- **The mirror:** Heavy Water builds its own copies of these three. Files written by either load in the other. The kit's differ in the field name `rig_joint`, the outward orb and drum, and the shared normals above.
+
 ## The native tool (`src/editor/asset/assembly.zig`, `src/editor/edit/workbench.zig`, `src/editor/recipe/`, `src/editor/tool/`)
 
 - `assemble(allocator, parts)`: each `Part` borrows a mesh and carries a `Basis`, a `Material`, a tint and a pen. Parts with the same material share a submesh. A basis may stretch or mirror: normals are carried by the cofactors of the basis, and a mirrored part has its triangles turned. Refuses an empty list, a flat basis, a bad index and a seventeenth material.
@@ -82,11 +91,15 @@ Only `bake` takes an allocator. Do not call it per frame.
 
 ## Open questions for the owner
 
-1. Do deformers stay in `forge` (they act on rings and sheets, which are in `forge`), or move with `forge_field` once it is committed?
+1. Do deformers stay in `forge` (they act on rings and sheets, which are in `forge`), or move into `forge_field`?
 2. The polynomial's f64 arithmetic is the first use of f64 in the kit. Is that acceptable for both games' targets, or should it be opt-in?
+3. The `forge` command made the kit's first executable, as an exception to rule 2 that no module imports. Does it stay here, or move to the editor app's repository when that exists?
+
+Answered since: recipes live in the kit, as `forge_recipe` (the owner's direction of 2026-12-07 for a native asset tool); a node graph over them still belongs to the editor app.
 
 ## Verified
 
-- `python3 tools/zig.py build test` passes on the pinned compiler.
-- `FORGE_ZIG=0.17.0 python3 tools/zig.py build test` passes on the next compiler.
+- `python3 tools/zig.py build test` passes on the pinned compiler: 151 tests in nine test builds (`forge` 66, `forge_field` 14, `forge_perf` 9, `forge_studio` 10, `forge_asset` 12, `forge_edit` 32, `forge_recipe` 5, the command 2, all together 1).
+- `FORGE_ZIG=0.17.0 python3 tools/zig.py build test` passes on the next compiler, the same 151.
+- `zig fmt --check src build.zig` is clean on both.
 - Heavy Water 3's `build test -Dtest-filter=forge` passes with these modules in the kit. NOVABOY builds its in-tree copy until its cutover, so its tests say nothing about them yet.
